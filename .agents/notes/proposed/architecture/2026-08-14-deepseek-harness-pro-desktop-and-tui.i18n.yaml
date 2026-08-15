@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/proposed/architecture/2026-08-14-deepseek-harness-pro-desktop-and-tui.md
-2026-08-14-deepseek-harness-pro-desktop-and-tui.md: 2ff8a779203094399fad4d72503ab3bc738e91f7
-2026-08-14-deepseek-harness-pro-desktop-and-tui.zh.md: 857c54ec970b6a081b2e5c6d2703c4aabb22709c
+2026-08-14-deepseek-harness-pro-desktop-and-tui.md: 1d5512f598d5be85a044905267cb42f46e0c4c09
+2026-08-14-deepseek-harness-pro-desktop-and-tui.zh.md: f7c644578b27a3f8c0224ddc8eb219a0257ad275
