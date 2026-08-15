@@ -13,6 +13,7 @@ const outputPath = resolve(root, 'apps/desktop-runtime/package.json')
 interface RuntimePackageManifest {
   readonly name: string
   readonly version: string
+  readonly license: 'MIT'
   readonly private: true
   readonly type: 'module'
   readonly dependencies: Readonly<Record<string, 'workspace:^'>>
@@ -45,6 +46,7 @@ function renderRuntimeManifest(closure: readonly string[], version: string): str
   const manifest: RuntimePackageManifest = {
     name: runtimePackage,
     version,
+    license: 'MIT',
     private: true,
     type: 'module',
     dependencies,
