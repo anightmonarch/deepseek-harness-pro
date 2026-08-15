@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>DeepSeek Harness Pro 无法启动</title></head>
+<body>
+  <main>
+    <h1>DeepSeek Harness Pro 无法启动</h1>
+    <p>桌面运行时启动失败。请记录错误编号后重试，仍失败时查看本地日志。</p>
+    <p id="code"></p>
+    <nav aria-label="错误操作">
+      <a href="dsh-error://retry">重试</a>
+      <a href="dsh-error://copy">复制错误详情</a>
+      <a href="dsh-error://logs">打开日志目录</a>
+      <a href="dsh-error://quit">退出</a>
+    </nav>
+  </main>
+  <script>
+    const code = new URLSearchParams(location.search).get('code')
+    document.getElementById('code').textContent = code === null ? '' : `错误编号：${code}`
+  </script>
+</body>
+</html>

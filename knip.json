@@ -743,6 +743,7 @@
     },
     "apps/desktop": {
       "entry": [
+        "src/main.ts",
         "tests/**/*.spec.ts"
       ],
       "project": [
@@ -751,7 +752,6 @@
       ],
       "ignoreDependencies": [
         "@playwright/test",
-        "electron",
         "electron-builder"
       ]
     },

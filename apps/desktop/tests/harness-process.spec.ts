@@ -113,4 +113,17 @@ describe('桌面 Harness 进程生命周期', () => {
     child.stderr.emit('data', Buffer.alloc(64 * 1024 + 1, 'x'))
     await expect(ready).rejects.toThrow('DSH_START_FAILED')
   })
+
+  it('ready 后子进程退出时通知监听者', async () => {
+    const { child, signals } = fixture()
+    const { process } = harness(child, signals)
+    const exits: Error[] = []
+    process.onExit?.(error => exits.push(error))
+    const ready = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:43100\n'))
+    await ready
+    child.finish(3)
+    expect(exits).toHaveLength(1)
+    expect(exits[0]?.message).toContain('DSH_EXITED')
+  })
 })

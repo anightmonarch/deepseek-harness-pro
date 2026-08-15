@@ -38,6 +38,7 @@ export interface HarnessProcessOptions {
 export interface HarnessProcess {
   start(): Promise<DshReadiness>
   stop(): Promise<void>
+  onExit?(listener: (error: HarnessProcessError) => void): () => void
 }
 
 /** Create a process owner that starts and stops the independent dsh Web runtime. */
@@ -50,6 +51,8 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
   let child: SpawnedHarnessProcess | undefined
   let startPromise: Promise<DshReadiness> | undefined
   let stopPromise: Promise<void> | undefined
+  const exitListeners = new Set<(error: HarnessProcessError) => void>()
+  let ready = false
 
   return {
     start(): Promise<DshReadiness> {
@@ -61,6 +64,10 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
       if (stopPromise !== undefined) return stopPromise
       stopPromise = stopOwnedProcess()
       return stopPromise
+    },
+    onExit(listener: (error: HarnessProcessError) => void): () => void {
+      exitListeners.add(listener)
+      return () => exitListeners.delete(listener)
     },
   }
 
@@ -81,6 +88,7 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
       const finish = (readiness: DshReadiness): void => {
         if (settled) return
         settled = true
+        ready = true
         clearTimeout(timeout)
         resolve(readiness)
       }
@@ -132,6 +140,14 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
         })
         spawned.once('error', error => fail(new HarnessProcessError('DSH_START_FAILED', error.message)))
         spawned.once('exit', (code, signal) => {
+          if (ready) {
+            const error = new HarnessProcessError(
+              'DSH_EXITED',
+              code === null ? `dsh exited with signal ${signal ?? 'unknown'}` : `dsh exited with code ${code}`,
+            )
+            for (const listener of exitListeners) listener(error)
+            return
+          }
           if (!settled) {
             fail(new HarnessProcessError(
               'DSH_EXITED',
