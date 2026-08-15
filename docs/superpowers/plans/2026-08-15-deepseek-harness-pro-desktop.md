@@ -105,12 +105,14 @@ git config --get remote.upstream.pushurl
 - [ ] **步骤 4：安装依赖并记录基线**
 
 ```bash
+export PATH="$HOME/.n/bin:$PATH"
+node --version
 pnpm install --frozen-lockfile
+pnpm run build
 pnpm run verify-runtime-closure
-pnpm --filter @deepseek-ai/dsh-web-frontend run build
 ```
 
-预期：三条命令通过；若官方基线失败，记录完整错误并先停止，不把基线故障归因于桌面代码。
+预期：`node --version` 满足 `^22.19.0 || >=24.0.0`，根构建先生成官方 workspace 的 `lib` 和 WebUI 产物，运行时闭包验证通过；若官方基线失败，记录完整错误并先停止，不把基线故障归因于桌面代码。
 
 ### 任务 2：抽取官方 runtime deploy 通用能力
 
