@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   const provenancePath = join(releaseRoot, 'provenance.json')
   const provenance = JSON.parse(await readFile(provenancePath, 'utf8')) as Record<string, unknown>
   const dmgSha256 = createHash('sha256').update(await readFile(dmgPath)).digest('hex')
-  const commits = new Set([await git('rev-parse', 'HEAD'), await git('rev-parse', 'upstream/master')])
+  const commits = new Set((await git('rev-list', '--all')).split('\n').filter(Boolean))
   assertArtifactProvenance(provenance, commits, dmgSha256)
 
   await run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath])

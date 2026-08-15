@@ -28,4 +28,4 @@ Electron 入口是 ESM 模块，而官方 dsh 启动器和 Electron 自身 loade
 
 ## 后果
 
-DMG 包含更大的自包含运行时，官方 dsh 依赖图变化时必须重新构建。产物验证更严格：缺少运行时入口或错误页会直接失败，不会允许空白或误导性的启动错误。确定性的 E2E 使用 Mock provider；真实 provider 和干净机器上的 Gatekeeper 验收仍是独立的操作人员检查，本地测试不暗示这些检查已经完成。
+DMG 包含更大的自包含运行时，官方 dsh 依赖图变化时必须重新构建。产物验证更严格：缺少运行时入口或错误页会直接失败，不会允许空白或误导性的启动错误。provenance 只要仍能从本地 Git refs 读取构建时的 product commit 即可，因此后续只改文档的提交不会使产物失效。确定性的 E2E 使用 Mock provider；真实 provider 和干净机器上的 Gatekeeper 验收仍是独立的操作人员检查，本地测试不暗示这些检查已经完成。

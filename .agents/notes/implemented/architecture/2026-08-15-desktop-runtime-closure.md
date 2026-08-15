@@ -28,4 +28,4 @@ The artifact verifier checks the bundled Node executable, the dsh launcher entry
 
 ## Consequences
 
-The DMG contains a larger self-contained runtime and must be rebuilt when the official dsh dependency graph changes. Artifact verification is stricter and fails when a runtime entry or failure page is absent instead of allowing a blank or misleading startup failure. The deterministic E2E uses a mock provider; real-provider and clean-machine Gatekeeper acceptance remain separate operator checks and are not implied by the local test.
+The DMG contains a larger self-contained runtime and must be rebuilt when the official dsh dependency graph changes. Artifact verification is stricter and fails when a runtime entry or failure page is absent instead of allowing a blank or misleading startup failure. Provenance accepts the build's product commit when it remains reachable from local Git refs, so a later documentation-only commit does not invalidate the artifact. The deterministic E2E uses a mock provider; real-provider and clean-machine Gatekeeper acceptance remain separate operator checks and are not implied by the local test.
