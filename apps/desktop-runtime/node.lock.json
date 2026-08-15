@@ -1,0 +1,8 @@
+{
+  "version": "24.19.0",
+  "platform": "darwin",
+  "arch": "arm64",
+  "archive": "node-v24.19.0-darwin-arm64.tar.gz",
+  "url": "https://nodejs.org/dist/v24.19.0/node-v24.19.0-darwin-arm64.tar.gz",
+  "sha256": "8294b7aa9b03997481c06babf1e8b270c859358f27da57a11509afe537ac381d"
+}
