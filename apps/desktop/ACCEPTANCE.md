@@ -4,7 +4,7 @@ English | [中文](ACCEPTANCE.zh.md)
 
 ## Scope
 
-This record covers the Apple Silicon macOS desktop artifact built from the official DeepSeek Harness workspace at product commit `b344585b5fd6b64b1c5b8dbe12c55214a171e628`.
+This record covers the Apple Silicon macOS desktop artifact built from the official DeepSeek Harness workspace at product commit `4631f13241146aabd6a889d008cc138e3c915292`.
 
 ## Local isolated acceptance
 
@@ -24,7 +24,7 @@ This record covers the Apple Silicon macOS desktop artifact built from the offic
 ## Artifact
 
 - DMG: `DeepSeek-Harness-Pro-0.1.0-rc.1-macOS-arm64.dmg`
-- SHA-256: `fef6315053b8d0531a372089ac9e3cebda5ee90792d93a8065bd9a1a00bab4b0`
+- SHA-256: `1e1723813db7da8fb0572e635bc76cebba62f04aaca54447a8938b0a4738612c`
 - Host: Apple Silicon arm64, macOS `26.3.2` (`25D2150`)
 - Signing: ad-hoc with Hardened Runtime; no Developer ID identity and no notarization
 

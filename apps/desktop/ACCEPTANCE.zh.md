@@ -4,7 +4,7 @@
 
 ## 范围
 
-本记录覆盖基于官方 DeepSeek Harness workspace、产品 commit `b344585b5fd6b64b1c5b8dbe12c55214a171e628` 构建的 Apple Silicon macOS 桌面产物。
+本记录覆盖基于官方 DeepSeek Harness workspace、产品 commit `4631f13241146aabd6a889d008cc138e3c915292` 构建的 Apple Silicon macOS 桌面产物。
 
 ## 本机隔离验收
 
@@ -24,7 +24,7 @@
 ## 产物
 
 - DMG：`DeepSeek-Harness-Pro-0.1.0-rc.1-macOS-arm64.dmg`
-- SHA-256：`fef6315053b8d0531a372089ac9e3cebda5ee90792d93a8065bd9a1a00bab4b0`
+- SHA-256：`1e1723813db7da8fb0572e635bc76cebba62f04aaca54447a8938b0a4738612c`
 - 主机：Apple Silicon arm64，macOS `26.3.2`（`25D2150`）
 - 签名：ad-hoc 与 Hardened Runtime；没有 Developer ID 身份，也没有公证
 
