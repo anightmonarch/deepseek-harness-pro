@@ -440,6 +440,11 @@ export class TestSessions implements ISessions {
     return Promise.resolve()
   }
 
+  /** Refresh the fixture foreground without changing its controlled state. */
+  refreshForeground(): Promise<void> {
+    return Promise.resolve()
+  }
+
   /** Apply a confirmed preset switch into the fixture list, as production does. */
   noteAgentPreset(sessionId: SessionId, agentPreset: string): void {
     this.list.update((draft) => {
