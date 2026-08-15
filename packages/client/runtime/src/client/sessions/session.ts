@@ -5,7 +5,7 @@ import type { AttachmentIdType, ImageAttachmentRef } from '@deepseek-ai/dsh-atta
 import type { SessionEvent } from '@deepseek-ai/dsh-session/types'
 import type {
   HistoryEntry, IApiClient, MessageId, MuxFrame, PromptContentPart, QueueAction, RpcError,
-  RpcId, RpcResponse, RpcResult, SessionId, SubagentAddress, ToolEventView,
+  RpcId, RpcResponse, RpcResult, SessionId, SessionWriteAccess, SubagentAddress, ToolEventView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 // Value import from the inline-safe wire layer (not the connection plugin):
 // plugin-to-plugin value imports are a bundle purity error.
@@ -100,6 +100,7 @@ export class Session implements SessionFace {
   private blankBit = true
   private removed = false
   private promptError: PromptError | null = null
+  private writeAccess: SessionWriteAccess = { state: 'available' }
   private lastAgentError: string | null = null
   /** Live events buffered during open/resync and stitched by sequence once history lands. */
   private liveBuffer: { event: SessionEvent; view: ToolEventView | undefined }[] = []
@@ -239,6 +240,9 @@ export class Session implements SessionFace {
       result = transportError(error)
     }
     if (!result.ok) {
+      if (result.error.code === 'session-in-use') {
+        this.writeAccess = { state: 'in-use', owner: result.error.details.owner }
+      }
       this.promptError = { op: 'send', error: result.error }
       this.notifier.markDirty()
       return result
@@ -373,6 +377,20 @@ export class Session implements SessionFace {
     return promise
   }
 
+  /** Refresh the opened Session's tail page without resetting its conversation window. */
+  async refreshHistory(): Promise<void> {
+    if (this.openState !== 'open') return
+    const generation = this.openGeneration
+    try {
+      const { result } = await this.history({ maxMessages: PAGE_MESSAGES })
+      if (result.ok && generation === this.openGeneration) {
+        this.installWindow(result.value.events, result.value.hasMore, result.value.projections, result.value.writeAccess)
+      }
+    } catch (error) {
+      console.error('[web-runtime] history refresh failed:', error)
+    }
+  }
+
   /** Page up: pull one earlier page with the window's first seq as beforeSeq and prepend. */
   async loadOlder(): Promise<void> {
     if (this.openState !== 'open' || !this.hasMore || this.loadingOlder) return
@@ -433,6 +451,7 @@ export class Session implements SessionFace {
     this.pendingRev++
     this.subscribedLastSeq = null
     this.liveBuffer = []
+    this.writeAccess = { state: 'available' }
     this.notifier.markDirty()
     await this.open()
   }
@@ -623,13 +642,13 @@ export class Session implements SessionFace {
         this.openError = result.error
         return
       }
-      this.installWindow(result.value.events, result.value.hasMore, result.value.projections)
+      this.installWindow(result.value.events, result.value.hasMore, result.value.projections, result.value.writeAccess)
       // Gap detection: baseline past the window tail and liveBuffer did not cover it -> pull the tail page once more.
       const tailSeq = this.windowTailSeq()
       if (this.subscribedLastSeq !== null && tailSeq !== null && this.subscribedLastSeq > tailSeq) {
         result = (await this.history({ maxMessages: PAGE_MESSAGES })).result
         if (generation !== this.openGeneration) return
-        if (result.ok) this.installWindow(result.value.events, result.value.hasMore, result.value.projections)
+        if (result.ok) this.installWindow(result.value.events, result.value.hasMore, result.value.projections, result.value.writeAccess)
       }
       this.openState = 'open'
     } catch (error) {
@@ -650,7 +669,13 @@ export class Session implements SessionFace {
    *  A carried projections block seeds the value store (higher seq wins, so a stale
    *  baseline cannot overwrite a newer push frame); the window events themselves are
    *  never folded — the host is the only computation site. */
-  private installWindow(entries: HistoryEntry[], hasMore: boolean, projections?: ProjectionsBaseline): void {
+  private installWindow(
+    entries: HistoryEntry[],
+    hasMore: boolean,
+    projections?: ProjectionsBaseline,
+    writeAccess?: SessionWriteAccess,
+  ): void {
+    this.writeAccess = writeAccess ?? { state: 'available' }
     this.events = entries.map(e => e.event)
     this.views = entries.map(e => e.view)
     this.baseSeq = this.events[0]?.seq ?? 0
@@ -714,7 +739,7 @@ export class Session implements SessionFace {
       const { result } = await this.history({ maxMessages: PAGE_MESSAGES })
       // Failure or superseded by a full resync: drop — the resync path rebuilds and clears the buffer itself.
       if (result.ok && generation === this.openGeneration && this.openState === 'open') {
-        this.installWindow(result.value.events, result.value.hasMore, result.value.projections)
+        this.installWindow(result.value.events, result.value.hasMore, result.value.projections, result.value.writeAccess)
       }
     } catch (error) {
       console.error('[web-runtime] gap repair failed:', error)
@@ -744,6 +769,7 @@ export class Session implements SessionFace {
       partial: legacy.partial,
       runningCalls: legacy.runningCalls,
       pending: this.pendingCache.value,
+      writeAccess: this.writeAccess,
       queue: this.queueMirror.snapshot(),
       running: this.running,
       subagent: this.address === undefined
@@ -772,6 +798,7 @@ export class Session implements SessionFace {
     events: HistoryEntry[]
     hasMore: boolean
     projections?: ProjectionsBaseline
+    writeAccess?: SessionWriteAccess
   }>> {
     return this.address === undefined
       ? this.api.sessions.history({ sessionId: this.sessionId, ...payload })

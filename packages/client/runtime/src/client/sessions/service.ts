@@ -431,6 +431,11 @@ export class SessionRuntime implements ISessions {
     return this.manager.refreshList()
   }
 
+  /** Refresh the list and current Session tail for a foreground transition. */
+  refreshForeground(): Promise<void> {
+    return this.manager.refreshForeground()
+  }
+
   /**
    * Search the Host's visible message-content index. Results stay
    * request-local; the list snapshot remains the metadata authority.

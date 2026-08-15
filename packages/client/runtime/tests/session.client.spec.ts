@@ -176,6 +176,22 @@ function histResponse(events: SessionEvent[], hasMore = false) {
 }
 
 describe('open', () => {
+  it('opens occupied history read-only and becomes writable after a tail refresh', async () => {
+    const { api, session } = makeSession()
+    api.onHistory = () => Promise.resolve(ok({
+      events: [], hasMore: false, writeAccess: { state: 'in-use', owner: 'web' },
+    }) as never)
+
+    await session.open()
+    expect(session.getSnapshot().writeAccess).toEqual({ state: 'in-use', owner: 'web' })
+
+    api.onHistory = () => Promise.resolve(ok({
+      events: [], hasMore: false, writeAccess: { state: 'available' },
+    }) as never)
+    await session.refreshHistory()
+    expect(session.getSnapshot().writeAccess).toEqual({ state: 'available' })
+  })
+
   it('keeps a bare Session blank until an authoritative lifecycle signal arrives', () => {
     const { session } = makeSession()
     expect(session.getSnapshot()).toMatchObject({ blank: true, composerPhase: 'blank' })
@@ -446,6 +462,20 @@ describe('paging', () => {
 })
 
 describe('prompt and cancel errors', () => {
+  it('turns a session-in-use prompt rejection into read-only state', async () => {
+    const { api, session } = makeSession()
+    api.onPrompt = () => Promise.resolve(err({
+      code: 'session-in-use',
+      message: '正在 WebUI 使用',
+      details: { sessionId: SID, owner: 'web' },
+    }))
+
+    const result = await session.prompt([{ type: 'text', text: 'hi' }], 'queue')
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'session-in-use' } })
+    expect(session.getSnapshot().writeAccess).toEqual({ state: 'in-use', owner: 'web' })
+  })
+
   it('routes an addressed child through non-activating history, continuation prompt, and interrupt only', async () => {
     const api = new FakeApiClient()
     const session = new Session(SID, api, fakeRemote(), {

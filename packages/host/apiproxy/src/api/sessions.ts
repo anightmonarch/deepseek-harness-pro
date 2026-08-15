@@ -9,6 +9,7 @@ import type { AttachmentIdType, ImageAttachmentLimits, ImageAttachmentRef, Image
 import type { ContentBlock } from '@deepseek-ai/dsh-llm/types'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionWriteAccess } from '@deepseek-ai/dsh-session-persistence'
+export type { SessionWriteAccess }
 // The pure-type outlet: api/ is browser-importable, and the package root's
 // cordis Context merge (via dsh-agent) must not enter client aggregates.
 import type { SessionProjectionMap } from '@deepseek-ai/dsh-session-projection/types'

@@ -76,6 +76,22 @@ describe('instances', () => {
 })
 
 describe('list lifecycle', () => {
+  it('refreshes the selected resident Session together with the list', async () => {
+    const api = new FakeApiClient()
+    api.onList = () => Promise.resolve(ok({ items: [summary(S1)] as never[] }))
+    const manager = new SessionManager(api, fakeRemote())
+    await manager.refreshList()
+    const session = manager.get(S1)
+    manager.select(S1)
+    await session.open()
+    const before = api.callsOf('session.history').length
+
+    await manager.refreshForeground()
+
+    expect(api.callsOf('session.list')).toHaveLength(2)
+    expect(api.callsOf('session.history')).toHaveLength(before + 1)
+  })
+
   it('single-flights refreshList and preserves the Host baseline order', async () => {
     const api = new FakeApiClient()
     const gate = deferred<Awaited<ReturnType<FakeApiClient['onList']>>>()

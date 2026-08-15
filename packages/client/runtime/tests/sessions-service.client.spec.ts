@@ -53,6 +53,16 @@ async function feedList(b: Bench, rows: FeedRow[]): Promise<void> {
 }
 
 describe('list store projection', () => {
+  it('exposes foreground refresh as one public service operation', async () => {
+    const b = bench()
+    b.api.onList = () => Promise.resolve(ok({ items: [] as never[] }))
+    const refresh = vi.spyOn(b.api.sessions, 'list')
+
+    await b.svc.refreshForeground()
+
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
   it('projects durable titles separately from cwd/id display fallbacks and parent links', async () => {
     const b = bench()
     b.svc.handleMuxEnvelope({

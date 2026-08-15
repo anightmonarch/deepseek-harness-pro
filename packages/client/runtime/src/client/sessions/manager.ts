@@ -435,6 +435,15 @@ export class SessionManager {
 
   // ---- List API ----
 
+  /** Refresh the list and the currently resident Session's tail in parallel. */
+  refreshForeground(): Promise<void> {
+    const current = this.selected === undefined ? undefined : this.sessions.get(this.selected)
+    return Promise.all([
+      this.refreshList(),
+      current?.refreshHistory() ?? Promise.resolve(),
+    ]).then(() => undefined)
+  }
+
   /** Full refresh via session.list (single-flight: an in-flight call is reused). */
   refreshList(): Promise<void> {
     if (this.listInflight !== null) return this.listInflight

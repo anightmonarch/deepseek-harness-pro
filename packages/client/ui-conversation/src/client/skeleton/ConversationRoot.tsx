@@ -20,6 +20,7 @@ export function ConversationRoot({
   const composerPhase = useSession(s => s.composerPhase)
   const pending = useSession(s => s.pending) ?? []
   const session = useSession(s => s)
+  const writeAccess = useSession(s => s.writeAccess) ?? { state: 'available' as const }
   const inputState = useInput(s => s)
   const cwd = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.cwd)
   const summaryBlank = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.blank)
@@ -133,6 +134,10 @@ export function ConversationRoot({
   // one disabled textarea, never a second tree. The no-workspace state wins
   // when both hold — picking a workspace is the earlier prerequisite.
   const blocked = !inert && composerBlock !== undefined
+  const readOnly = !inert && writeAccess.state === 'in-use'
+  const readOnlyPlaceholder = writeAccess.state === 'in-use'
+    ? t(`session.readOnly.${writeAccess.owner === 'web' ? 'web' : writeAccess.owner === 'desktop' ? 'desktop' : 'unknown'}`)
+    : undefined
   const inputBar = renderSlot('conversation.composer.bar', {
     variant: hero ? 'hero' : 'composer',
     ...(inert
@@ -142,12 +147,14 @@ export function ConversationRoot({
         workspacePickerOpen: pickerOpen,
         onRequestWorkspace: () => { setPickerOpen(true) },
       }
-      : blocked
+      : readOnly
+        ? { disabled: true, placeholder: readOnlyPlaceholder }
+        : blocked
         // `blocked`, not `disabled`: the bar refuses input either way, but a
         // block keeps the model seat live because choosing a model is how the
         // user clears it.
-        ? { blocked: composerBlock, placeholder: composerBlock.reason }
-        : hero ? { placeholder: t('placeholder.hero') } : {}),
+          ? { blocked: composerBlock, placeholder: composerBlock.reason }
+          : hero ? { placeholder: t('placeholder.hero') } : {}),
     overlay: renderSlot('conversation.input.overlay', {}),
     leftItems: zone === undefined ? null : renderSlot('conversation.input.left', zone),
     rightItems: zone === undefined ? null : renderSlot('conversation.input.right', zone),

@@ -4,7 +4,7 @@
  * one ctx-level renderSlot('root') call, and the document-title projection
  * arms over the real slot stack.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import { Context } from '@deepseek-ai/cordis'
 import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
@@ -15,6 +15,7 @@ let runtime: SlotTestRuntime | undefined
 
 afterEach(async () => {
   cleanup()
+  vi.restoreAllMocks()
   await runtime?.dispose()
   runtime = undefined
   document.title = ''
@@ -35,6 +36,22 @@ describe('buildRenderApp', () => {
     const b = await bench()
     const view = render(<>{b.renderApp()}</>)
     expect(view.getByTestId('frame')).toBeTruthy()
+  })
+
+  it('refreshes the foreground Session once when focus and visibility arrive together', async () => {
+    const b = await bench()
+    const sessions = b.runtime.ctx.get('sessions')
+    if (sessions === undefined) throw new Error('test sessions service unavailable')
+    const refresh = vi.fn()
+    Object.assign(sessions, { refreshForeground: refresh })
+    render(<>{b.renderApp()}</>)
+
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(refresh).toHaveBeenCalledOnce()
   })
 
   it('projects the current session durable title and falls back to the product title', async () => {

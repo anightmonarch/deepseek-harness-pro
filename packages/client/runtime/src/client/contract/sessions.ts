@@ -62,6 +62,8 @@ export interface ISessions {
    * @returns completion of the current or newly started refresh.
    */
   refreshSubagents(parentSessionId: SessionId): Promise<void>
+  /** Refresh the session list and current resident history tail together. */
+  refreshForeground(): Promise<void>
 
   /**
    * Record the composition one session now runs. The agent-preset seat calls
