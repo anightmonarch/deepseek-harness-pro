@@ -17,7 +17,7 @@ import { errorChain } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageSource } from '@deepseek-ai/dsh-llm'
 import { isAppendSurfaceEvent, isJsonValue } from '@deepseek-ai/dsh-session'
 import type { JsonValue, Session, SessionEvent, SessionEventMap, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
-import type { SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
+import type { SessionPersistence, SessionWriteAccess } from '@deepseek-ai/dsh-session-persistence'
 import { SessionQueryError, type SessionSearchCursor } from '@deepseek-ai/dsh-session-query'
 import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import type { SubagentListEntry as CatalogSubagentListEntry } from '@deepseek-ai/dsh-subagent'
@@ -2250,12 +2250,23 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
           // appending, so awaiting between the two reads would pair events cut
           // at N with a baseline folded to N+1.
           const scope = await presenterScopeFor(sessionId, sourceSession(source))
+          const optionalPersistence = ctx.sessionPersistence as unknown as {
+            writeAccess?: (id: SessionId) => Promise<SessionWriteAccess>
+          }
+          const writeAccess = beforeSeq === undefined
+            ? ctx.sessions.get(sessionId) === undefined
+              ? optionalPersistence.writeAccess === undefined
+                ? { state: 'available' as const }
+                : await optionalPersistence.writeAccess.call(ctx.sessionPersistence, sessionId)
+              : { state: 'available' as const }
+            : undefined
           const cut = historyCutOf(source, beforeSeq === undefined)
           const page = historyPage(ctx, cut.events, beforeSeq, maxMessages, scope)
           return ok(request, {
             events: page.events,
             hasMore: page.hasMore,
             ...cut.projections === undefined ? {} : { projections: cut.projections },
+            ...writeAccess === undefined ? {} : { writeAccess },
           })
         } catch (error: unknown) {
           if (error instanceof SessionNotFound) {

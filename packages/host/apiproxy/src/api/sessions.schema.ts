@@ -215,6 +215,15 @@ export const sessionProjectionsBlockSchema = z.object({
   values: z.record(z.string(), z.unknown()),
 }) as unknown as z.ZodType<Wire<SessionProjectionsBlock>>
 
+/** Current per-session write availability; history reads never acquire this lease. */
+export const sessionWriteAccessSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('available') }),
+  z.object({
+    state: z.literal('in-use'),
+    owner: z.union([z.literal('web'), z.literal('desktop'), z.literal('unknown')]),
+  }),
+])
+
 /** Host-side validation for the persisted Session-list projection. */
 export const sessionListMetadataProjectionSchema: z.ZodType<SessionListMetadata> = z.object({
   blank: z.boolean(),
@@ -239,6 +248,7 @@ export const sessionHistoryValueSchema: z.ZodType<Wire<ResponseValue<'session.hi
   events: z.array(historyEntrySchema),
   hasMore: z.boolean(),
   projections: sessionProjectionsBlockSchema.optional(),
+  writeAccess: sessionWriteAccessSchema.optional(),
 })
 
 /** session.models request payload. */

@@ -265,6 +265,41 @@ describe('attached updatedAt tracks human prompts', () => {
 })
 
 describe('cold history recovery view', () => {
+  it('reports a cold writer lease on the tail, omits it on older pages, and treats a live session as available', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(UserQuestionService)
+    const sessionId = sid('session-history-writer-lease')
+    const liveId = sid('session-history-writer-lease-live')
+    const meta = header(sessionId, 1000)
+    const events: SessionEvent[] = [{ type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } }]
+    const writeAccess = vi.fn(() => Promise.resolve({ state: 'in-use', owner: 'web' } as const))
+    ctx.provide('sessionPersistence', {
+      list: () => Promise.resolve([meta]),
+      inspect: () => Promise.resolve({ meta, events }),
+      writeAccess,
+      locate: () => undefined,
+    } as never)
+    const api = createApiProxy(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
+
+    const tail = await api.sessions.history(request({ sessionId }))
+    expect(tail.result.ok).toBe(true)
+    if (tail.result.ok) expect(tail.result.value.writeAccess).toEqual({ state: 'in-use', owner: 'web' })
+    expect(writeAccess).toHaveBeenCalledOnce()
+
+    const older = await api.sessions.history(request({ sessionId, beforeSeq: 1 }))
+    expect(older.result.ok).toBe(true)
+    if (older.result.ok) expect(older.result.value.writeAccess).toBeUndefined()
+    expect(writeAccess).toHaveBeenCalledOnce()
+
+    const live = ctx.sessions.create(liveId, { meta: { cwd: '/proj' } })
+    const liveHistory = await api.sessions.history(request({ sessionId: live.id }))
+    expect(liveHistory.result.ok).toBe(true)
+    if (liveHistory.result.ok) expect(liveHistory.result.value.writeAccess).toEqual({ state: 'available' })
+    expect(writeAccess).toHaveBeenCalledOnce()
+    await ctx.fiber.dispose()
+  })
+
   it('shows in-memory interruption repair without activating the session', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)

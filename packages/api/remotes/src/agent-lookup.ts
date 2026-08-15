@@ -3,7 +3,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-session-persistence'
+import { SessionWriteLeaseConflictError } from '@deepseek-ai/dsh-session-persistence'
+import type { SessionWriterSurface } from '@deepseek-ai/dsh-session-persistence'
 import { TypertLookupFailure } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
 
@@ -11,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-typert-registry'
 export type ApiRemoteLookupError =
   | { readonly code: 'agent-busy'; readonly message: string; readonly details: { readonly reason: string } }
   | { readonly code: 'session-not-found'; readonly message: string; readonly details: { readonly sessionId: SessionId } }
+  | { readonly code: 'session-in-use'; readonly message: string; readonly details: { readonly sessionId: SessionId; readonly owner: SessionWriterSurface } }
   | { readonly code: 'internal'; readonly message: string; readonly details: Record<never, never> }
 
 /** Result of resolving one session identity to its live Agent. */
@@ -179,6 +181,15 @@ export function createApiRemoteAgentResolver(
       }
       if (error instanceof ApiRemoteSubagentSessionOwnership) {
         return { error: apiRemoteSubagentOwnershipError(error.sessionId) }
+      }
+      if (error instanceof SessionWriteLeaseConflictError) {
+        return {
+          error: {
+            code: 'session-in-use',
+            message: error.message,
+            details: { sessionId: error.sessionId, owner: error.owner },
+          },
+        }
       }
       const fenced = fencedLiveAgent(sessionId)
       if (fenced !== undefined) return fenced

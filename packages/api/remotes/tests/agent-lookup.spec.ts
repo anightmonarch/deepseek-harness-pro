@@ -4,6 +4,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SessionStore from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionWriteLeaseConflictError } from '@deepseek-ai/dsh-session-persistence'
 import { createApiRemoteAgentResolver } from '@deepseek-ai/dsh-api-remotes'
 import { TypertLookupFailure } from '@deepseek-ai/dsh-typert-protocol'
 import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
@@ -72,6 +73,27 @@ describe('API Remote Agent resolver races', () => {
 
     expect(result).toMatchObject({ agent: { id: sessionId } })
     expect(resume).toHaveBeenCalledWith({ resumeSessionId: sessionId })
+    await ctx.fiber.dispose()
+  })
+
+  it('maps a writer lease conflict to session-in-use without falling back to internal', async () => {
+    const ctx = await createContext()
+    const sessionId = sid('session-remote-write-conflict')
+    const meta = header(sessionId)
+    provideSession(ctx, meta, () => Promise.resolve({ meta, events: [] }))
+    vi.spyOn(ctx.agents, 'resume').mockRejectedValue(
+      new SessionWriteLeaseConflictError(sessionId, 'desktop'),
+    )
+
+    const result = await createApiRemoteAgentResolver(ctx, {})(sessionId)
+
+    expect(result).toEqual({
+      error: {
+        code: 'session-in-use',
+        message: `session "${sessionId}" is currently writable in desktop`,
+        details: { sessionId, owner: 'desktop' },
+      },
+    })
     await ctx.fiber.dispose()
   })
 
