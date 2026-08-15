@@ -98,6 +98,7 @@
     "verify-runtime-closure": "tsx scripts/verify-runtime-closure.ts",
     "gen-desktop-runtime-manifest": "tsx scripts/gen-desktop-runtime-manifest.ts",
     "verify-desktop-runtime-manifest": "tsx scripts/gen-desktop-runtime-manifest.ts --check",
+    "collect-desktop-licenses": "tsx scripts/collect-desktop-licenses.ts",
     "fetch-desktop-node": "tsx scripts/fetch-desktop-node.ts",
     "build-desktop-runtime": "tsx scripts/build-desktop-runtime.ts",
     "verify-desktop-runtime": "tsx scripts/verify-desktop-runtime.ts .desktop-build/dsh",

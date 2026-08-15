@@ -11,6 +11,35 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "build": {
+    "appId": "io.github.anightmonarch.deepseek-harness-pro",
+    "productName": "DeepSeek Harness Pro",
+    "artifactName": "DeepSeek-Harness-Pro-${version}-macOS-${arch}.${ext}",
+    "asar": true,
+    "mac": {
+      "identity": "-",
+      "hardenedRuntime": true,
+      "minimumSystemVersion": "13.5",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "icon": "build/icon.icns",
+      "target": [
+        { "target": "dmg", "arch": ["arm64"] }
+      ]
+    },
+    "dmg": {
+      "contents": [
+        { "x": 130, "y": 220, "type": "file", "name": "DeepSeek Harness Pro.app" },
+        { "x": 410, "y": 220, "type": "link", "path": "/Applications" },
+        { "x": 270, "y": 420, "type": "file", "path": "build/首次启动说明.html" }
+      ]
+    },
+    "extraResources": [
+      { "from": "../../.desktop-build/node", "to": "runtime/node" },
+      { "from": "../../.desktop-build/dsh", "to": "runtime/dsh" },
+      { "from": "../../.desktop-build/licenses", "to": "licenses" }
+    ]
+  },
   "devDependencies": {
     "@playwright/test": "1.62.1",
     "electron": "43.4.0",

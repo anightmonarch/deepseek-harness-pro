@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek Harness Pro 首次启动说明</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.7 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+    body { max-width: 760px; margin: 0 auto; padding: 48px 28px; color: #172033; background: #f5f8fc; }
+    main { padding: 32px; border: 1px solid #dbe5f1; border-radius: 20px; background: #fff; box-shadow: 0 12px 40px #16345c14; }
+    h1 { margin-top: 0; color: #08235b; font-size: 28px; }
+    h2 { margin-top: 28px; color: #087f8c; font-size: 19px; }
+    li { margin: 9px 0; }
+    .warning { padding: 14px 16px; border-left: 4px solid #d97706; border-radius: 8px; background: #fff7e6; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #e5edf8; background: #101827; }
+      main { border-color: #263852; background: #18243a; }
+      h1 { color: #a9d1ff; } h2 { color: #74e0e2; }
+      .warning { background: #3d2f17; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>DeepSeek Harness Pro 首次启动说明</h1>
+    <p>本安装包使用 macOS ad-hoc 签名，没有加入 Apple Developer Program。首次启动时，macOS 可能需要你手动允许打开。</p>
+    <h2>安装与首次打开</h2>
+    <ol>
+      <li>把 <strong>DeepSeek Harness Pro.app</strong> 拖入“Applications（应用程序）”。</li>
+      <li>在“应用程序”中双击打开 App。</li>
+      <li>若 macOS 阻止打开，进入“系统设置”→“隐私与安全性”。</li>
+      <li>向下找到关于 DeepSeek Harness Pro 的提示，点击“仍要打开”。</li>
+      <li>按系统提示输入本机登录密码，然后再次打开 App。</li>
+    </ol>
+    <p class="warning"><strong>安全提示：</strong>不要执行清除 quarantine 或关闭 Gatekeeper 的命令。若系统提示“App 已损坏”或“将损害电脑”，请停止安装，重新校验发布页提供的 SHA-256；不要强行绕过。</p>
+    <h2>之后的使用</h2>
+    <p>首次进入后，在 App 内完成 API Key、工作区和权限配置。退出 App 时，它会先关闭由自身启动的 Harness 服务。</p>
+  </main>
+</body>
+</html>
