@@ -14,7 +14,7 @@ The desktop main process remains an ESM entry and resolves its own directory fro
 
 The release builder places independent Node and dsh resources in the app bundle. It copies the deployed dsh dependency tree explicitly, including `node_modules`, and copies the packaged failure page to a stable `Resources/ui/failure.html` path. The packaged main process resolves only these resource paths; it does not use `__dirname`, a development workspace, or the system Node executable.
 
-The artifact verifier checks the bundled Node executable, the dsh launcher entry, the failure page, license files, DMG contents, code-signing consistency, and release provenance. The packaged Electron E2E launches the actual arm64 app, exercises the official WebUI through a loopback mock provider, verifies redacted UI diagnostics, checks user-data permissions, closes the app's origin on exit, and restores a Session after relaunch.
+The artifact verifier checks the bundled Node executable, the dsh launcher entry, the failure page, license files, DMG contents, code-signing consistency, and release provenance. The packaged Electron E2E launches the actual arm64 app, exercises the official WebUI through a loopback mock provider, verifies redacted UI diagnostics, checks user-data permissions, closes the app's origin on exit, restores a Session after relaunch, and drives the official Read Only approval flow. A separate opt-in real-provider journey skips when no API key is available.
 
 ## Alternatives considered
 

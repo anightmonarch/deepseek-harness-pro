@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.json && tsdown --config tsdown.config.ts",
     "test": "vitest run --config vitest.config.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:real": "vitest run --config vitest.real-api.config.ts",
     "test:snapshot": "vitest run --config vitest.snapshot.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

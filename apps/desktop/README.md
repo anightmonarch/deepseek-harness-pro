@@ -30,9 +30,10 @@ pnpm --filter @deepseek-ai/dsh-desktop test
 pnpm --filter @deepseek-ai/dsh-desktop typecheck
 pnpm --filter @deepseek-ai/dsh-desktop test:snapshot
 pnpm --filter @deepseek-ai/dsh-desktop test:e2e
+pnpm --filter @deepseek-ai/dsh-desktop test:e2e:real
 ```
 
-The E2E test does not store a real API key or claim real-provider acceptance. Real-provider and clean-machine distribution acceptance require a separate operator run with the user's own credentials and an isolated Mac.
+The ordinary E2E tests do not store a real API key. `test:e2e:real` is an opt-in operator check that skips without `DEEPSEEK_API_KEY`; its result and the clean-machine distribution result are recorded separately in [the acceptance record](ACCEPTANCE.md).
 
 ## First launch on macOS
 

@@ -14,7 +14,7 @@ Electron 入口是 ESM 模块，而官方 dsh 启动器和 Electron 自身 loade
 
 发布构建把独立 Node 与 dsh 资源放入 App bundle。它显式复制已部署的 dsh 依赖树，包括 `node_modules`，并把打包后的错误页复制到稳定的 `Resources/ui/failure.html` 路径。打包主进程只解析这些资源路径，不使用 `__dirname`、开发 workspace 或系统 Node 可执行文件。
 
-产物验证器会检查内置 Node 可执行文件、dsh 启动器入口、错误页、许可证文件、DMG 内容、代码签名一致性和发布来源记录。打包 Electron E2E 启动真实 arm64 App，通过回环 Mock provider 操作官方 WebUI，验证脱敏界面诊断、用户数据权限、退出时关闭 App origin，以及重新启动后的 Session 恢复。
+产物验证器会检查内置 Node 可执行文件、dsh 启动器入口、错误页、许可证文件、DMG 内容、代码签名一致性和发布来源记录。打包 Electron E2E 启动真实 arm64 App，通过回环 Mock provider 操作官方 WebUI，验证脱敏界面诊断、用户数据权限、退出时关闭 App origin、重新启动后的 Session 恢复，并驱动官方 Read Only 审批流程。另有独立的可选真实 provider 流程；没有 API key 时会跳过。
 
 ## 曾考虑的替代方案
 

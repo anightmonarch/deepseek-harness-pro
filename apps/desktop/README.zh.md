@@ -30,9 +30,10 @@ pnpm --filter @deepseek-ai/dsh-desktop test
 pnpm --filter @deepseek-ai/dsh-desktop typecheck
 pnpm --filter @deepseek-ai/dsh-desktop test:snapshot
 pnpm --filter @deepseek-ai/dsh-desktop test:e2e
+pnpm --filter @deepseek-ai/dsh-desktop test:e2e:real
 ```
 
-E2E 不保存真实 API Key，也不代表真实 provider 验收通过。真实 provider 和干净机器分发验收需要操作人员使用自己的凭据，在隔离 Mac 上单独执行。
+普通 E2E 不保存真实 API Key。`test:e2e:real` 是一个需要操作人员显式执行的检查，没有 `DEEPSEEK_API_KEY` 时会跳过；其结果和干净机器分发结果会分别记录在[验收记录](ACCEPTANCE.md)中。
 
 ## macOS 首次启动
 
