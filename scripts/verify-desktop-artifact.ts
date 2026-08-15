@@ -50,7 +50,9 @@ export function assertArtifactProvenance(
     if (typeof value[field] !== 'string' || value[field] === '') throw new Error(`verify-desktop-artifact: provenance field missing: ${field}`)
   }
   if (value.platform !== 'macos' || value.arch !== 'arm64') throw new Error('verify-desktop-artifact: provenance platform must be macos-arm64')
-  if (!commits.has(value.productCommit) || !commits.has(value.upstreamCommit)) throw new Error('verify-desktop-artifact: provenance commit is not readable from Git')
+  const productCommit = requiredString(value.productCommit, 'productCommit')
+  const upstreamCommit = requiredString(value.upstreamCommit, 'upstreamCommit')
+  if (!commits.has(productCommit) || !commits.has(upstreamCommit)) throw new Error('verify-desktop-artifact: provenance commit is not readable from Git')
   if (value.dmgSha256 !== actualDmgSha256) throw new Error('verify-desktop-artifact: provenance DMG hash does not match artifact')
 }
 
@@ -161,6 +163,11 @@ function isNativeCandidate(path: string, bytes: Buffer): boolean {
 
 function readField(output: string, field: string): string | undefined {
   return output.match(new RegExp(`^${field}=(.*)$`, 'mu'))?.[1]?.trim()
+}
+
+function requiredString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value === '') throw new Error(`verify-desktop-artifact: provenance field missing: ${field}`)
+  return value
 }
 
 async function output(command: string, args: readonly string[]): Promise<string> {
