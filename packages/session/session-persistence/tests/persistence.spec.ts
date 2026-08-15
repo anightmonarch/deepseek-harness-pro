@@ -5,7 +5,8 @@ import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
 import {
   DEFAULT_PREPARED_SESSION_CACHE_SIZE, DEFAULT_WRITE_BATCH_MAX_DELAY_MS, MAX_WRITE_BATCH_DELAY_MS,
   SessionPersistence, SessionPersistenceRevision, PersistenceCoordinator,
-  type PersistenceBackend, type SessionPersistenceSnapshot, type StoredPrefix, type StoredSuffix,
+  type PersistenceBackend, type SessionPersistenceSnapshot, type SessionWriteLease,
+  type StoredPrefix, type StoredSuffix,
 } from '../src/index.ts'
 import { runPersistenceContract, meta, oneTurnLog } from './contract.ts'
 import { runCoordinatorContract, type CoordinatorFixture } from './coordinator-contract.ts'
@@ -185,6 +186,10 @@ class ControlledBackend implements PersistenceBackend<never> {
   repairAttempts = 0
   beforeAppend?: (attempt: number) => Promise<void>
   beforeLoadStored?: (attempt: number, signal?: AbortSignal) => Promise<void>
+  leaseFactory?: (meta: SessionHeader) => Promise<SessionWriteLease | undefined>
+  readonly acquireWriteLease = vi.fn(async (meta: SessionHeader): Promise<SessionWriteLease | undefined> => {
+    return await this.leaseFactory?.(meta)
+  })
   /** When set, the declared seek hook delegates here so readFrom exercises it; unset throws (tests set it first). */
   seekHook?: (id: SessionId, fromSeq: number, signal?: AbortSignal) => Promise<StoredSuffix | undefined>
 
@@ -237,6 +242,78 @@ class ControlledBackend implements PersistenceBackend<never> {
   }
 }
 
+describe('PersistenceCoordinator session write leases', () => {
+  it('does not acquire a lease for inspect', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    const backend = new ControlledBackend()
+    const id = SessionId('inspect-does-not-lease')
+    backend.store.set(id, { meta: meta(id), events: oneTurnLog() })
+    let coordinator!: PersistenceCoordinator<never>
+    const fiber = await ctx.plugin(Object.assign((inner: Context) => {
+      coordinator = new PersistenceCoordinator(inner, backend)
+    }, { inject: ['sessions'] }))
+
+    try {
+      await coordinator.inspect(id)
+      expect(backend.acquireWriteLease).not.toHaveBeenCalled()
+    } finally {
+      await fiber.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('acquires before publishing a prepared Session and releases after retirement', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    const backend = new ControlledBackend()
+    const release = vi.fn()
+    const id = SessionId('prepared-session-lease')
+    backend.store.set(id, { meta: meta(id), events: oneTurnLog() })
+    backend.leaseFactory = async () => ({ owner: 'web', release })
+    let coordinator!: PersistenceCoordinator<never>
+    const fiber = await ctx.plugin(Object.assign((inner: Context) => {
+      coordinator = new PersistenceCoordinator(inner, backend)
+    }, { inject: ['sessions'] }))
+
+    try {
+      const preparation = await coordinator.prepare(id)
+      expect(backend.acquireWriteLease).toHaveBeenCalledWith(expect.objectContaining({ id }), undefined)
+      const detach = ctx.sessions.enter(preparation.session)
+      ctx.sessions.announce(preparation.session)
+      detach()
+      preparation[Symbol.dispose]()
+      await vi.waitFor(() => { expect(release).toHaveBeenCalledOnce() })
+    } finally {
+      await fiber.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('releases a prepared lease when publication rolls back', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    const backend = new ControlledBackend()
+    const release = vi.fn()
+    const id = SessionId('prepared-session-rollback-lease')
+    backend.store.set(id, { meta: meta(id), events: oneTurnLog() })
+    backend.leaseFactory = async () => ({ owner: 'web', release })
+    let coordinator!: PersistenceCoordinator<never>
+    const fiber = await ctx.plugin(Object.assign((inner: Context) => {
+      coordinator = new PersistenceCoordinator(inner, backend)
+    }, { inject: ['sessions'] }))
+
+    try {
+      const preparation = await coordinator.prepare(id)
+      preparation[Symbol.dispose]()
+      expect(release).toHaveBeenCalledOnce()
+    } finally {
+      await fiber.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+})
+
 // Run the shared contract against the in-memory backend.
 runPersistenceContract('memory', async () => {
   const ctx = new Context()
@@ -254,6 +331,9 @@ describe('the inherited readRaw default', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(MemoryPersistence)
     expect(ctx.sessionPersistence.supportsRawArtifacts).toBe(false)
+    await expect(
+      ctx.sessionPersistence.writeAccess(SessionId('any-session')),
+    ).resolves.toEqual({ state: 'available' })
     await expect(
       ctx.sessionPersistence.readRaw(SessionId('any-session')),
     ).rejects.toThrow('does not expose raw artifacts')

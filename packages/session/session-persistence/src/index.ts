@@ -22,6 +22,37 @@ export interface SessionPersistenceSnapshot {
   revision: SessionPersistenceRevision
 }
 
+/** Surface that can own a cross-process Session write lease. */
+export type SessionWriterSurface = 'web' | 'desktop' | 'unknown'
+
+/** Current write availability of one persisted Session. */
+export type SessionWriteAccess =
+  | { readonly state: 'available' }
+  | { readonly state: 'in-use'; readonly owner: SessionWriterSurface }
+
+/** A live lease that authorizes one process to publish and append a Session. */
+export interface SessionWriteLease {
+  /** Surface that owns this lease. */
+  readonly owner: SessionWriterSurface
+  /** Release the lease. The operation is idempotent. */
+  release(): void
+}
+
+/** Stable failure raised when another process owns the requested Session lease. */
+export class SessionWriteLeaseConflictError extends Error {
+  /**
+   * @param sessionId - persisted Session identity that is already owned.
+   * @param owner - surface currently holding the lease.
+   */
+  constructor(
+    readonly sessionId: SessionId,
+    readonly owner: SessionWriterSurface,
+  ) {
+    super(`session "${sessionId}" is currently writable in ${owner}`)
+    this.name = 'SessionWriteLeaseConflictError'
+  }
+}
+
 /** Immutable logical session prepared from persistence or a live owner. */
 export interface SessionInspection {
   /** Validated immutable session metadata. */
@@ -121,6 +152,18 @@ export abstract class SessionPersistence extends Service {
       return Promise.reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'))
     }
     return Promise.reject(new Error('this session persistence backend does not expose raw artifacts'))
+  }
+
+  /**
+   * Observe one Session's write availability without acquiring a lease.
+   * Backends that do not implement cross-process leases are always available.
+   * @param _id - persisted Session identity.
+   * @param signal - optional cancellation for the backend observation.
+   * @returns the current write availability.
+   */
+  async writeAccess(_id: SessionId, signal?: AbortSignal): Promise<SessionWriteAccess> {
+    signal?.throwIfAborted()
+    return { state: 'available' }
   }
 
   /**

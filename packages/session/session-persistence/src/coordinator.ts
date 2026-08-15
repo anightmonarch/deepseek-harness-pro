@@ -17,7 +17,7 @@ import {
 } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionId, SessionHeader } from '@deepseek-ai/dsh-session'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
-import type { SessionInspection, SessionLocation } from './index.ts'
+import type { SessionInspection, SessionLocation, SessionWriteLease } from './index.ts'
 import type { SessionPersistenceRevision } from './revision.ts'
 import { observeQueuedAbort, SessionPreparations } from './preparations.ts'
 import type { SessionPreparationReservation } from './preparations.ts'
@@ -176,6 +176,16 @@ export interface PersistenceBackend<TornMarker = unknown> {
   loadStoredFrom?(id: SessionId, fromSeq: number, signal?: AbortSignal): Promise<StoredSuffix | undefined>
 
   /**
+   * Optionally acquire the backend's cross-process write lease for one Session.
+   * The coordinator retains the returned lease for a live owner and releases it
+   * before an unpublished preparation returns to its cache.
+   * @param meta - immutable Session header identifying the storage location.
+   * @param signal - optional cancellation for lease acquisition.
+   * @returns a lease when this backend enforces one, or `undefined` otherwise.
+   */
+  acquireWriteLease?(meta: SessionHeader, signal?: AbortSignal): Promise<SessionWriteLease | undefined>
+
+  /**
    * Durably append a CONTIGUOUS batch, lazily materializing the session first
    * when `!isMaterialized`. The materialize-write and the first event batch MUST
    * commit ATOMICALLY (a crash between them must not leave a materialized-but-
@@ -232,6 +242,8 @@ interface SessionState {
    * same id (a collision) instead of silently no-opping.
    */
   owner?: Session
+  /** Cross-process write authorization retained by this lifecycle, when enabled. */
+  writeLease?: SessionWriteLease
 }
 
 /** One live session's initialization and bounded write-behind controller. */
@@ -694,19 +706,32 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     let state = this.states.get(id)
     if (state === undefined) state = await this.adopt(id)
 
-    // Contiguity contract: each event's seq must continue the stored log.
-    for (const [i, event] of events.entries()) {
-      if (event.seq !== state.cursor + i) {
-        throw new Error(`append seq mismatch for "${id}": expected ${state.cursor + i} at index ${i}, got ${event.seq}`)
+    let temporaryLease = false
+    if (state.owner === undefined && state.writeLease === undefined) {
+      const lease = await this.acquireLease(state.meta)
+      if (lease !== undefined) {
+        state.writeLease = lease
+        temporaryLease = true
       }
     }
 
-    await this.backend.appendBatch(state.meta, events, state.materialized)
-    // The durable write is the transaction: mark materialized + advance the
-    // cursor as soon as it commits (uniform across backends).
-    state.materialized = true
-    state.cursor += events.length
-    this.preparations.invalidate(id)
+    try {
+      // Contiguity contract: each event's seq must continue the stored log.
+      for (const [i, event] of events.entries()) {
+        if (event.seq !== state.cursor + i) {
+          throw new Error(`append seq mismatch for "${id}": expected ${state.cursor + i} at index ${i}, got ${event.seq}`)
+        }
+      }
+
+      await this.backend.appendBatch(state.meta, events, state.materialized)
+      // The durable write is the transaction: mark materialized + advance the
+      // cursor as soon as it commits (uniform across backends).
+      state.materialized = true
+      state.cursor += events.length
+      this.preparations.invalidate(id)
+    } finally {
+      if (temporaryLease) this.releaseLease(state)
+    }
   }
 
   /**
@@ -726,7 +751,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
       const reservation = await this.preparations.reserve(
         id,
         () => this.serialize(id, () => this.prepareCore(id)),
-        source => this.serialize(id, () => this.commitPrepared(source), signal),
+        source => this.serialize(id, () => this.commitPrepared(source, true, signal), signal),
         signal,
       )
       if (reservation === undefined) continue
@@ -736,6 +761,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
       }
       return SessionPreparation.create(reservation.source.session, {
         release: () => {
+          if (reservation.state.owner === undefined) this.releaseLease(reservation.state)
           this.preparations.release(
             reservation,
             reservation.state.owner === undefined
@@ -761,7 +787,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
       const reservation = await this.preparations.reserve(
         id,
         () => this.serialize(id, () => this.prepareCore(id)),
-        source => this.serialize(id, () => this.commitPrepared(source)),
+        source => this.serialize(id, () => this.commitPrepared(source, false)),
       )
       if (reservation === undefined) continue
       const attached = this.ctx.sessions.get(id)
@@ -930,9 +956,30 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     }
   }
 
+  /**
+   * Acquire one backend lease and release it on every path that does not publish
+   * a live Session. A backend without the optional hook returns `undefined`.
+   * @param meta - immutable Session header identifying the durable log.
+   * @param signal - optional cancellation for lease acquisition.
+   * @returns the acquired lease, when this backend enforces one.
+   */
+  private acquireLease(meta: SessionHeader, signal?: AbortSignal): Promise<SessionWriteLease | undefined> {
+    return this.backend.acquireWriteLease?.(meta, signal) ?? Promise.resolve(undefined)
+  }
+
+  /** Release one retained lease exactly once. */
+  private releaseLease(state: SessionState): void {
+    const lease = state.writeLease
+    if (lease === undefined) return
+    delete state.writeLease
+    lease.release()
+  }
+
   /** Commit one prepared repair and establish its ownerless durable cursor. */
   private async commitPrepared(
     source: PreparedSessionSource<TornMarker>,
+    retainLease: boolean,
+    signal?: AbortSignal,
   ): Promise<{ source: PreparedSessionSource<TornMarker>; state: SessionState } | undefined> {
     const id = source.inspection.meta.id
     const cursor = source.inspection.events.length
@@ -940,25 +987,34 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     if (existing?.owner !== undefined) {
       throw new Error(`session "${id}" already has a live persistence owner`)
     }
-    if (!await this.isPreparedSourceCurrent(source)) return undefined
-    if (source.tornMarker !== undefined || source.closers.length > 0) {
-      await this.backend.commitRepair(source.inspection.meta, source.tornMarker, source.closers)
-      // The repair changed the durable revision. Reload the exact committed
-      // graph instead of associating the old in-memory view with a newer revision.
-      return undefined
-    }
-    const state = existing ?? {
-      meta: source.inspection.meta,
-      cursor,
-      materialized: true,
-    }
-    state.meta = source.inspection.meta
-    state.cursor = cursor
-    state.materialized = true
-    this.states.set(id, state)
-    return {
-      source,
-      state,
+    let lease: SessionWriteLease | undefined
+    try {
+      if (!await this.isPreparedSourceCurrent(source, signal)) return undefined
+      if (source.tornMarker !== undefined || source.closers.length > 0) {
+        lease = await this.acquireLease(source.inspection.meta, signal)
+        await this.backend.commitRepair(source.inspection.meta, source.tornMarker, source.closers)
+        // The repair changed the durable revision. Reload the exact committed
+        // graph instead of associating the old in-memory view with a newer revision.
+        return undefined
+      }
+      const state = existing ?? {
+        meta: source.inspection.meta,
+        cursor,
+        materialized: true,
+      }
+      if (retainLease) lease = await this.acquireLease(source.inspection.meta, signal)
+      state.meta = source.inspection.meta
+      state.cursor = cursor
+      state.materialized = true
+      if (lease !== undefined) state.writeLease = lease
+      lease = undefined
+      this.states.set(id, state)
+      return {
+        source,
+        state,
+      }
+    } finally {
+      lease?.release()
     }
   }
 
@@ -1038,7 +1094,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     // instead of re-entering through public prepare/load methods.
     for (;;) {
       const source = this.preparations.takeReady(id) ?? await this.prepareCore(id)
-      const committed = await this.commitPrepared(source)
+      const committed = await this.commitPrepared(source, false)
       if (committed !== undefined) return committed.state
     }
   }
@@ -1101,6 +1157,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
         disposeError = error
         throw error
       } finally {
+        for (const state of this.states.values()) this.releaseLease(state)
         try {
           await this.backend.close?.()
         } catch (closeError: unknown) {
@@ -1156,7 +1213,11 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     const id = session.header.id
     await this.serialize(id, () => {
       this.live.delete(session)
-      if (this.states.get(id)?.owner === session) this.states.delete(id)
+      const state = this.states.get(id)
+      if (state?.owner === session) {
+        this.releaseLease(state)
+        this.states.delete(id)
+      }
     })
   }
 
@@ -1254,6 +1315,10 @@ export class PersistenceCoordinator<TornMarker = unknown> {
         if (!await this.seedMatchesPersisted(id, seed, tracked.cursor)) {
           throw new Error(`session "${id}" is already persisted with ${tracked.cursor} event(s) that do not match this live session (id collision)`)
         }
+        if (tracked.writeLease === undefined) {
+          const lease = await this.acquireLease(session.header)
+          if (lease !== undefined) tracked.writeLease = lease
+        }
         tracked.owner = session
         // Persist the seed SUFFIX beyond the persisted prefix. Constructor seed
         // events never emit session/event, so the buffer never sees them.
@@ -1283,12 +1348,21 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     // case 4: a genuinely new session. Register its meta (lazy), then persist its
     // seed (events present at creation time) once.
     const meta: SessionHeader = { ...session.header }
-    await this.createCore(meta)
+    const lease = await this.acquireLease(meta)
+    try {
+      await this.createCore(meta)
+    } catch (error: unknown) {
+      lease?.release()
+      throw error
+    }
     // Bind this state to the live session so a later DIFFERENT session reusing
     // the id is detected as a collision (case 1) rather than silently no-opped.
     const created = this.states.get(id)
     /* v8 ignore next -- create() always sets the state for the id */
-    if (created !== undefined) created.owner = session
+    if (created !== undefined) {
+      created.owner = session
+      if (lease !== undefined) created.writeLease = lease
+    }
     if (seed.length > 0) await this.appendCore(id, seed)
   }
 
@@ -1310,13 +1384,20 @@ export class PersistenceCoordinator<TornMarker = unknown> {
     if (!seedCoversPrefix(seed, storedEvents)) {
       throw new Error(`session "${session.header.id}" already has a persisted log on disk that does not match this live session (id collision)`)
     }
+    const lease = await this.acquireLease(session.header)
     // Truncate-only repair (no closers): the open turn is NOT closed here.
-    if (tornMarker !== undefined) await this.backend.commitRepair(meta, tornMarker, [])
+    try {
+      if (tornMarker !== undefined) await this.backend.commitRepair(meta, tornMarker, [])
+    } catch (error: unknown) {
+      lease?.release()
+      throw error
+    }
     this.states.set(session.header.id, {
       meta: { ...meta },
       cursor: storedEvents.length,
       materialized: true,
       owner: session,
+      ...(lease === undefined ? {} : { writeLease: lease }),
     })
     const suffix = seed.slice(storedEvents.length)
     if (suffix.length > 0) await this.appendCore(session.header.id, suffix)
