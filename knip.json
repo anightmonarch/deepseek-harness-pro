@@ -15,6 +15,7 @@
   ],
   "ignoreWorkspaces": [
     "vendor/*",
+    "apps/desktop-runtime",
     "python/sdk-runtime"
   ],
   "ignoreDependencies": [
@@ -738,6 +739,20 @@
       ],
       "ignoreDependencies": [
         "@deepseek-ai/.+"
+      ]
+    },
+    "apps/desktop": {
+      "entry": [
+        "tests/**/*.spec.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "@playwright/test",
+        "electron",
+        "electron-builder"
       ]
     },
     "packages/client/modules": {
