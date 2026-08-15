@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "entryPackage": "@deepseek-ai/dsh",
+  "entryRelativePath": "lib/bin.js",
+  "profile": "web"
+}

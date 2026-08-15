@@ -96,6 +96,8 @@
     "verify-package-readme-limitations": "tsx scripts/verify-package-readme-limitations.ts",
     "verify-node-next-types": "tsx scripts/verify-node-next-types.ts",
     "verify-runtime-closure": "tsx scripts/verify-runtime-closure.ts",
+    "gen-desktop-runtime-manifest": "tsx scripts/gen-desktop-runtime-manifest.ts",
+    "verify-desktop-runtime-manifest": "tsx scripts/gen-desktop-runtime-manifest.ts --check",
     "verify-vendored-links": "tsx scripts/verify-vendored-links.ts",
     "verify-cordis-config": "tsx scripts/verify-cordis-config.ts",
     "rescope-vendor": "tsx scripts/rescope-vendor.ts",
