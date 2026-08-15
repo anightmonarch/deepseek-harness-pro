@@ -126,6 +126,17 @@ async function verifyRuntimeLicenses(appPath: string): Promise<void> {
   if (!existsSync(join(resources, 'ui', 'failure.html'))) {
     throw new Error('verify-desktop-artifact: desktop failure page is missing')
   }
+  const patchPath = join(resources, 'runtime', 'dsh', 'shared-data.cordis.patch.yml')
+  if (!existsSync(patchPath)) throw new Error('verify-desktop-artifact: shared data patch is missing')
+  const patch = await readFile(patchPath, 'utf8')
+  for (const id of ['settings', 'credentials', 'session-persistence-jsonl', 'attachment-local']) {
+    if (!new RegExp(`^\\s*- id: ${id}\\s*$`, 'mu').test(patch)) {
+      throw new Error(`verify-desktop-artifact: shared data patch misses ${id}`)
+    }
+  }
+  if (patch.includes('/Users/') || patch.includes('apiKey:') || patch.includes('token:')) {
+    throw new Error('verify-desktop-artifact: shared data patch contains a development path or secret field')
+  }
 }
 
 async function verifyDmgContents(dmgPath: string): Promise<void> {
