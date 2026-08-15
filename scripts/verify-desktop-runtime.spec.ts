@@ -50,8 +50,8 @@ describe('desktop runtime verifier', () => {
     expect(parseMachOArchitectures('Mach-O 64-bit executable arm64')).toEqual(['arm64'])
     expect(parseMachOArchitectures('Mach-O universal binary with 2 architectures: [x86_64:...] [arm64:...]'))
       .toEqual(['x86_64', 'arm64'])
-    expect(() => assertArm64Only(['x86_64'], '/runtime/node')).toThrow('arm64')
-    expect(() => assertArm64Only(['arm64', 'x86_64'], '/runtime/native.node')).toThrow('universal')
+    expect(() => { assertArm64Only(['x86_64'], '/runtime/node') }).toThrow('arm64')
+    expect(() => { assertArm64Only(['arm64', 'x86_64'], '/runtime/native.node') }).toThrow('universal')
   })
 
   it('裁剪预构建包中不属于 darwin-arm64 的平台目录', async () => {

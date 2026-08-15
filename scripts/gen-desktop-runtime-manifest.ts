@@ -61,8 +61,8 @@ async function main(): Promise<void> {
   const rendered = renderRuntimeManifest(closure, version)
 
   if (values.check) {
-    const existing = await readFile(outputPath, 'utf8').catch((error) => {
-      if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') return undefined
+    const existing = await readFile(outputPath, 'utf8').catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
       throw error
     })
     if (existing !== rendered) {

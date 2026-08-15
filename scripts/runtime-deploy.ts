@@ -177,7 +177,7 @@ async function runPnpm(cwd: string, args: readonly string[]): Promise<void> {
       stdio: 'inherit',
       env: { ...process.env, CI: 'true' },
     })
-    child.once('error', error => reject(new Error(`runtime-deploy: pnpm failed to spawn: ${error.message}`)))
+    child.once('error', (error) => { reject(new Error(`runtime-deploy: pnpm failed to spawn: ${error.message}`)) })
     child.once('exit', (code, signal) => {
       if (code === 0) {
         resolvePromise()

@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
 import { app, BrowserWindow, clipboard, session, shell } from 'electron'
@@ -11,6 +12,7 @@ import { resolveDesktopHome, resolveDevelopmentRuntimePaths, resolveRuntimePaths
 import { classifyNavigation, secureWebPreferences } from './window-policy.ts'
 import type { DesktopFailure } from './failure.ts'
 
+const moduleDirectory = dirname(fileURLToPath(import.meta.url))
 let controller: ReturnType<typeof createDesktopController> | undefined
 let quitting = false
 
@@ -23,7 +25,7 @@ async function main(): Promise<void> {
   const log = createDesktopLog({ directory: join(dshHome, 'logs') })
   const runtime = app.isPackaged
     ? resolveRuntimePaths(process.resourcesPath)
-    : resolveDevelopmentRuntimePaths(resolve(dirname(import.meta.filename), '../../..', '.desktop-build'))
+    : resolveDevelopmentRuntimePaths(resolve(moduleDirectory, '../../..', '.desktop-build'))
 
   controller = createDesktopController({
     runtime,
@@ -38,10 +40,10 @@ async function main(): Promise<void> {
       env: { HOME: userData },
     }),
     createWindow: () => createWebWindow(),
-    appExit: () => app.exit(0),
+    appExit: () => { app.exit(0) },
   })
 
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => { callback(false) })
   try {
     await controller.start()
   } catch (error) {
@@ -85,7 +87,9 @@ async function showFailure(failure: DesktopFailure, dshHome: string): Promise<vo
     height: 520,
     webPreferences: secureWebPreferences(),
   })
-  const page = resolve(dirname(import.meta.filename), '../build/failure.html')
+  const page = app.isPackaged
+    ? resolve(process.resourcesPath, 'ui', 'failure.html')
+    : resolve(moduleDirectory, '../build/failure.html')
   if (!existsSync(page)) throw new Error(`desktop failure page is missing: ${page}`)
   failureWindow.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith('dsh-error://')) {
@@ -96,7 +100,7 @@ async function showFailure(failure: DesktopFailure, dshHome: string): Promise<vo
     const action = new URL(url).hostname
     if (action === 'retry') {
       failureWindow.close()
-      void controller?.retry().catch((error) => {
+      void controller?.retry().catch((error: unknown) => {
         const nextFailure = controller?.failure
         if (nextFailure !== undefined) void showFailure(nextFailure, dshHome)
         else console.error(`desktop retry: ${error instanceof Error ? error.message : String(error)}`)
@@ -106,7 +110,7 @@ async function showFailure(failure: DesktopFailure, dshHome: string): Promise<vo
     } else if (action === 'logs') {
       void shell.openPath(join(dshHome, 'logs'))
     } else if (action === 'quit') {
-      void controller?.quit().catch(() => app.exit(1))
+      void controller?.quit().catch(() => { app.exit(1) })
     }
   })
   await failureWindow.loadFile(page, { query: { code: failure.code } })
@@ -120,14 +124,14 @@ app.on('before-quit', (event) => {
   if (quitting || controller === undefined) return
   event.preventDefault()
   quitting = true
-  void controller.quit().catch(() => app.exit(1))
+  void controller.quit().catch(() => { app.exit(1) })
 })
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-void main().catch((error) => {
+void main().catch((error: unknown) => {
   console.error(`desktop: ${error instanceof Error ? error.message : String(error)}`)
   app.exit(1)
 })

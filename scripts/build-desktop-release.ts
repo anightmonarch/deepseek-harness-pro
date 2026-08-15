@@ -116,11 +116,11 @@ async function git(...args: string[]): Promise<string> {
 async function capture(cwd: string, command: string, args: readonly string[]): Promise<string> {
   return await new Promise<string>((resolvePromise, reject) => {
     const child = spawn(command, [...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
-    const stdout: Buffer[] = []
-    const stderr: Buffer[] = []
-    child.stdout?.on('data', chunk => stdout.push(Buffer.from(chunk)))
-    child.stderr?.on('data', chunk => stderr.push(Buffer.from(chunk)))
-    child.once('error', error => reject(error))
+    const stdout: Uint8Array[] = []
+    const stderr: Uint8Array[] = []
+    child.stdout.on('data', (chunk) => { stdout.push(Buffer.from(chunk)) })
+    child.stderr.on('data', (chunk) => { stderr.push(Buffer.from(chunk)) })
+    child.once('error', (error) => { reject(error) })
     child.once('exit', (code, signal) => {
       if (code === 0) {
         resolvePromise(Buffer.concat(stdout).toString('utf8').trim())
@@ -134,7 +134,7 @@ async function capture(cwd: string, command: string, args: readonly string[]): P
 async function run(cwd: string, label: string, command: string, args: readonly string[]): Promise<void> {
   await new Promise<void>((resolvePromise, reject) => {
     const child = spawn(command, [...args], { cwd, stdio: 'inherit', env: { ...process.env, CI: 'true' } })
-    child.once('error', error => reject(new Error(`build-desktop-release: ${label} failed to spawn: ${error.message}`)))
+    child.once('error', (error) => { reject(new Error(`build-desktop-release: ${label} failed to spawn: ${error.message}`)) })
     child.once('exit', (code, signal) => {
       if (code === 0) {
         resolvePromise()

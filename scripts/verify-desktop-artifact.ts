@@ -90,7 +90,13 @@ async function verifyMachO(appPath: string): Promise<void> {
 
 async function verifyRuntimeLicenses(appPath: string): Promise<void> {
   const resources = join(appPath, 'Contents', 'Resources')
+  if (!existsSync(join(resources, 'runtime', 'node', 'bin', 'node'))) {
+    throw new Error('verify-desktop-artifact: bundled Node runtime is missing')
+  }
   const runtimeNodeModules = join(resources, 'runtime', 'dsh', 'node_modules')
+  if (!existsSync(join(runtimeNodeModules, '@deepseek-ai', 'dsh', 'lib', 'bin.js'))) {
+    throw new Error('verify-desktop-artifact: dsh runtime entry is missing')
+  }
   const indexPath = join(resources, 'licenses', 'licenses.json')
   const index = JSON.parse(await readFile(indexPath, 'utf8')) as {
     packages?: Array<{ name?: unknown; version?: unknown; files?: unknown }>
@@ -116,6 +122,9 @@ async function verifyRuntimeLicenses(appPath: string): Promise<void> {
     || !existsSync(join(resources, 'licenses', 'electron', 'LICENSE'))
     || !existsSync(join(resources, 'licenses', 'electron', 'LICENSES.chromium.html'))) {
     throw new Error('verify-desktop-artifact: Electron or Chromium license is missing')
+  }
+  if (!existsSync(join(resources, 'ui', 'failure.html'))) {
+    throw new Error('verify-desktop-artifact: desktop failure page is missing')
   }
 }
 

@@ -84,8 +84,8 @@ async function smokeWeb(nodePath: string, dshBin: string, profile: string): Prom
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
     },
   })
-  const stderr: Buffer[] = []
-  child.stderr?.on('data', chunk => stderr.push(Buffer.from(chunk)))
+  const stderr: Uint8Array[] = []
+  child.stderr.on('data', (chunk) => { stderr.push(Buffer.from(chunk)) })
   const originPromise = waitForOrigin(child)
   try {
     const origin = await originPromise
@@ -103,16 +103,17 @@ async function smokeWeb(nodePath: string, dshBin: string, profile: string): Prom
 }
 
 async function waitForOrigin(child: ReturnType<typeof spawn>): Promise<string> {
-  if (child.stdout === null) throw new Error('build-desktop-runtime: dsh stdout is unavailable')
+  const stdout = child.stdout
+  if (stdout === null) throw new Error('build-desktop-runtime: dsh stdout is unavailable')
   return await new Promise<string>((resolvePromise, reject) => {
     let pending = ''
-    const timeout = setTimeout(() => reject(new Error('web readiness timeout')), 30_000)
+    const timeout = setTimeout(() => { reject(new Error('web readiness timeout')) }, 30_000)
     const finish = (error?: Error, origin?: string): void => {
       clearTimeout(timeout)
       if (error !== undefined) reject(error)
       else if (origin !== undefined) resolvePromise(origin)
     }
-    child.stdout?.on('data', (chunk) => {
+    stdout.on('data', (chunk) => {
       pending += Buffer.from(chunk).toString('utf8')
       const lines = pending.split('\n')
       pending = lines.pop() ?? ''
@@ -124,7 +125,7 @@ async function waitForOrigin(child: ReturnType<typeof spawn>): Promise<string> {
         }
       }
     })
-    child.once('error', error => finish(new Error(`dsh spawn failed: ${error.message}`)))
+    child.once('error', (error) => { finish(new Error(`dsh spawn failed: ${error.message}`)) })
     child.once('exit', (code, signal) => {
       finish(new Error(`dsh exited before readiness (${code === null ? `signal ${signal ?? 'unknown'}` : `code ${code}`})`))
     })
@@ -146,7 +147,7 @@ async function stopChild(child: ReturnType<typeof spawn>): Promise<void> {
         process.kill(-pid, 'SIGKILL')
       } catch (error) {
         if ((error as NodeJS.ErrnoException | undefined)?.code !== 'ESRCH') {
-          reject(error)
+          reject(error instanceof Error ? error : new Error(String(error)))
           return
         }
       }
@@ -176,7 +177,7 @@ async function expectClosed(origin: string): Promise<void> {
 async function run(label: string, command: string, args: readonly string[]): Promise<void> {
   await new Promise<void>((resolvePromise, reject) => {
     const child = spawn(command, [...args], { cwd: root, stdio: 'inherit', env: { ...process.env, CI: 'true' } })
-    child.once('error', error => reject(new Error(`build-desktop-runtime: ${label} failed to spawn: ${error.message}`)))
+    child.once('error', (error) => { reject(new Error(`build-desktop-runtime: ${label} failed to spawn: ${error.message}`)) })
     child.once('exit', (code, signal) => {
       if (code === 0) {
         resolvePromise()

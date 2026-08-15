@@ -122,11 +122,11 @@ async function fetchDesktopNode(): Promise<void> {
 async function run(command: string, args: readonly string[], expectedStdout?: string): Promise<void> {
   await new Promise<void>((resolvePromise, reject) => {
     const child = spawn(command, [...args], { stdio: ['ignore', 'pipe', 'pipe'] })
-    const stdout: Buffer[] = []
-    const stderr: Buffer[] = []
-    child.stdout?.on('data', chunk => stdout.push(Buffer.from(chunk)))
-    child.stderr?.on('data', chunk => stderr.push(Buffer.from(chunk)))
-    child.once('error', error => reject(new Error(`fetch-desktop-node: ${command} failed to spawn: ${error.message}`)))
+    const stdout: Uint8Array[] = []
+    const stderr: Uint8Array[] = []
+    child.stdout.on('data', (chunk) => { stdout.push(Buffer.from(chunk)) })
+    child.stderr.on('data', (chunk) => { stderr.push(Buffer.from(chunk)) })
+    child.once('error', (error) => { reject(new Error(`fetch-desktop-node: ${command} failed to spawn: ${error.message}`)) })
     child.once('exit', (code, signal) => {
       const output = Buffer.concat(stdout).toString('utf8').trim()
       if (code === 0 && (expectedStdout === undefined || output === expectedStdout)) {

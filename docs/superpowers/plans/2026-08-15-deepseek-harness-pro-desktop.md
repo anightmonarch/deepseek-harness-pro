@@ -124,7 +124,7 @@ pnpm run verify-runtime-closure
 
 - [ ] **步骤 1：写失败测试，固定软链接展开与安全删除范围**
 
-```ts
+```text
 it('把 package 软链接展开为真实目录并删除 deploy 生成的 .bin 链接', async () => {
   const fixture = await createDeployFixture()
   await materializeRuntimeLinks(fixture.nodeModules)
@@ -151,7 +151,7 @@ pnpm exec vitest run scripts/runtime-deploy.spec.ts --reporter=verbose
 
 `runtime-deploy.ts` 导出以下明确接口：
 
-```ts
+```text
 export interface RuntimeDeployOptions {
   readonly repoRoot: string
   readonly deployRootPackage: string
@@ -199,7 +199,7 @@ git commit -m "refactor: share runtime deployment staging"
 
 - [ ] **步骤 1：写失败测试，证明 required peer 被收集且 optional peer 被排除**
 
-```ts
+```text
 it('递归收集 dependencies、optionalDependencies 和必需 workspace peers', () => {
   const workspace = new Map([
     ['@deepseek-ai/dsh', manifest({ dependencies: { '@deepseek-ai/web': 'workspace:^' } })],
@@ -221,7 +221,7 @@ pnpm exec vitest run scripts/desktop-runtime-manifest.spec.ts --reporter=verbose
 
 - [ ] **步骤 3：实现闭包与确定性清单渲染**
 
-```ts
+```text
 export interface WorkspaceManifest {
   readonly name?: string
   readonly dependencies?: Readonly<Record<string, string>>
@@ -305,7 +305,7 @@ git commit -m "build: generate desktop runtime closure"
 
 - [ ] **步骤 2：先写 hash 与平台拒绝测试**
 
-```ts
+```text
 it('拒绝 checksum 不匹配的 Node 归档', () => {
   expect(() => assertSha256(new TextEncoder().encode('wrong'), '0'.repeat(64))).toThrow('checksum mismatch')
 })
@@ -358,7 +358,7 @@ git commit -m "build: pin desktop Node runtime"
 
 - [ ] **步骤 1：先写无软链接、开发路径和架构测试**
 
-```ts
+```text
 it('报告运行目录中的第一个软链接', async () => {
   const fixture = await runtimeFixture({ symlink: true })
   await expect(verifyDesktopRuntime(fixture.root, fixture.checkout)).rejects.toThrow('symbolic link')
@@ -439,7 +439,7 @@ git commit -m "build: assemble standalone desktop runtime"
 
 - [ ] **步骤 1：先写路径测试**
 
-```ts
+```text
 it('打包态只解析 Resources 内的 Node 和 dsh', () => {
   expect(resolveRuntimePaths('/App/Contents/Resources')).toEqual({
     node: '/App/Contents/Resources/runtime/node/bin/node',
@@ -506,7 +506,7 @@ git commit -m "feat: add desktop application boundary"
 
 - [ ] **步骤 1：写 readiness 失败矩阵**
 
-```ts
+```text
 it.each([
   'dsh web: http://localhost:3000',
   'dsh web: http://0.0.0.0:3000',
@@ -520,7 +520,7 @@ it.each([
 
 合法格式固定为：
 
-```ts
+```text
 const READY = /^dsh web: (http:\/\/127\.0\.0\.1:([1-9]\d{0,4}))$/u
 ```
 
@@ -532,7 +532,7 @@ const READY = /^dsh web: (http:\/\/127\.0\.0\.1:([1-9]\d{0,4}))$/u
 
 macOS 启动使用 `detached: true` 建立独立进程组。终止函数只接受大于 `1` 的已记录 child pid：
 
-```ts
+```text
 export function signalOwnedProcessGroup(pid: number, signal: NodeJS.Signals): void {
   if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error(`invalid owned process group pid ${String(pid)}`)
   process.kill(-pid, signal)
@@ -573,7 +573,7 @@ git commit -m "feat: own desktop harness process tree"
 
 - [ ] **步骤 1：写安全策略和错误码测试**
 
-```ts
+```text
 expect(secureWebPreferences()).toEqual({
   sandbox: true,
   contextIsolation: true,
@@ -592,7 +592,7 @@ expect(classifyNavigation('file:///etc/passwd', 'http://127.0.0.1:43100')).toEqu
 
 - [ ] **步骤 2：实现本地错误页模型与脱敏**
 
-```ts
+```text
 export interface DesktopFailure {
   readonly code: DesktopFailureCode
   readonly summary: string
@@ -714,7 +714,7 @@ git commit -m "build: configure ad-hoc macOS installer"
 
 - [ ] **步骤 1：写安全输出和 provenance 测试**
 
-```ts
+```text
 it('拒绝 release 输出逃离受控目录', () => {
   expect(() => resolveReleaseOutput(repoRoot, '../outside')).toThrow('controlled output')
 })
@@ -794,7 +794,7 @@ git commit -m "build: produce verified desktop release"
 
 Mock 配置固定为：
 
-```ts
+```text
 const server = await startMockLlmServer({
   sequence: ['tool_call_success', 'success'],
   apiKey,

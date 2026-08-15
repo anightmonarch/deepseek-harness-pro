@@ -50,9 +50,9 @@ describe('runtime deploy staging', () => {
     const repoRoot = '/tmp/deepseek-harness-pro'
     const allowed = [join(repoRoot, '.desktop-build'), join(repoRoot, 'apps', 'desktop', 'release')]
 
-    expect(() => assertGeneratedOutputPath(repoRoot, repoRoot, allowed)).toThrow('refusing to clear')
-    expect(() => assertGeneratedOutputPath(repoRoot, join(repoRoot, 'notes'), allowed)).toThrow('not an allowed output')
-    expect(() => assertGeneratedOutputPath(repoRoot, join(repoRoot, '.desktop-build', 'dsh'), allowed)).not.toThrow()
+    expect(() => { assertGeneratedOutputPath(repoRoot, repoRoot, allowed) }).toThrow('refusing to clear')
+    expect(() => { assertGeneratedOutputPath(repoRoot, join(repoRoot, 'notes'), allowed) }).toThrow('not an allowed output')
+    expect(() => { assertGeneratedOutputPath(repoRoot, join(repoRoot, '.desktop-build', 'dsh'), allowed) }).not.toThrow()
   })
 
   it('从指定的 workspace node_modules 恢复 legacy deploy 遗漏的直接依赖', async () => {

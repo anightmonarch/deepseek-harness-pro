@@ -12,18 +12,18 @@ CodeDirectory v=20500 size=123 flags=0x10000(runtime) hashes=1+3 location=embedd
 Signature=adhoc
 TeamIdentifier=not set
 `)
-    expect(() => assertAdHocSignature(details)).not.toThrow()
+    expect(() => { assertAdHocSignature(details) }).not.toThrow()
   })
 
   it('拒绝带团队签名或缺少 hardened runtime 的产物', () => {
-    expect(() => assertAdHocSignature(parseSignatureDetails('Signature=adhoc\nTeamIdentifier=TEAM\nflags=0x0')))
+    expect(() => { assertAdHocSignature(parseSignatureDetails('Signature=adhoc\nTeamIdentifier=TEAM\nflags=0x0')) })
       .toThrow('TeamIdentifier')
-    expect(() => assertAdHocSignature(parseSignatureDetails('Signature=adhoc\nTeamIdentifier=not set\nflags=0x0')))
+    expect(() => { assertAdHocSignature(parseSignatureDetails('Signature=adhoc\nTeamIdentifier=not set\nflags=0x0')) })
       .toThrow('runtime')
   })
 
   it('校验 provenance 必须来自当前可读取的 Git 提交和 DMG 哈希', () => {
-    expect(() => assertArtifactProvenance({
+    expect(() => { assertArtifactProvenance({
       schemaVersion: 1,
       productCommit: 'product',
       upstreamCommit: 'upstream',
@@ -36,6 +36,6 @@ TeamIdentifier=not set
       arch: 'arm64',
       builtAt: '2026-08-15T00:00:00.000Z',
       dmgSha256: 'a'.repeat(64),
-    }, new Set(['product', 'upstream']), 'a'.repeat(64))).not.toThrow()
+    }, new Set(['product', 'upstream']), 'a'.repeat(64)) }).not.toThrow()
   })
 })

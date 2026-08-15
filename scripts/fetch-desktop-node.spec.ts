@@ -36,12 +36,12 @@ describe('desktop Node lock', () => {
   })
 
   it('拒绝 checksum 不匹配的 Node 归档', () => {
-    expect(() => assertSha256(new TextEncoder().encode('wrong'), '0'.repeat(64)))
+    expect(() => { assertSha256(new TextEncoder().encode('wrong'), '0'.repeat(64)) })
       .toThrow('checksum mismatch')
   })
 
   it('拒绝非 darwin-arm64 锁文件', () => {
-    expect(() => validateNodeLock({ ...validLock, arch: 'x64' }))
+    expect(() => { validateNodeLock({ ...validLock, arch: 'x64' }) })
       .toThrow('darwin-arm64')
   })
 

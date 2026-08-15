@@ -84,7 +84,7 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
       let pending = ''
       let settled = false
       let stderrBytes = 0
-      const timeout = setTimeout(() => fail(new HarnessProcessError('DSH_READY_TIMEOUT', 'dsh Web readiness timed out')), readinessTimeoutMs)
+      const timeout = setTimeout(() => { fail(new HarnessProcessError('DSH_READY_TIMEOUT', 'dsh Web readiness timed out')) }, readinessTimeoutMs)
       const finish = (readiness: DshReadiness): void => {
         if (settled) return
         settled = true
@@ -138,7 +138,7 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
             fail(new HarnessProcessError('DSH_START_FAILED', 'stderr buffer exceeded its limit'))
           }
         })
-        spawned.once('error', error => fail(new HarnessProcessError('DSH_START_FAILED', error.message)))
+        spawned.once('error', (error) => { fail(new HarnessProcessError('DSH_START_FAILED', error.message)) })
         spawned.once('exit', (code, signal) => {
           if (ready) {
             const error = new HarnessProcessError(
@@ -179,7 +179,7 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
 async function waitForExit(child: SpawnedHarnessProcess, timeoutMs: number): Promise<boolean> {
   if (child.exitCode !== null) return true
   return await new Promise<boolean>((resolve) => {
-    const timeout = setTimeout(() => resolve(false), timeoutMs)
+    const timeout = setTimeout(() => { resolve(false) }, timeoutMs)
     child.once('exit', () => {
       clearTimeout(timeout)
       resolve(true)

@@ -34,6 +34,10 @@ pnpm run build
 pnpm dsh web
 ```
 
+## 桌面应用
+
+本 fork 还提供基于官方 workspace 构建的 Apple Silicon macOS Electron 应用。打包、Gatekeeper 处理和验证命令见[桌面应用参考](apps/desktop/README.md)。
+
 ## 社区与支持
 
 - 欢迎通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。

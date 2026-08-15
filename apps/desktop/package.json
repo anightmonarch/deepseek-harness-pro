@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json && tsdown --config tsdown.config.ts",
     "test": "vitest run --config vitest.config.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:snapshot": "vitest run --config vitest.snapshot.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "build": {
@@ -40,8 +41,18 @@
     },
     "extraResources": [
       { "from": "../../.desktop-build/node", "to": "runtime/node" },
-      { "from": "../../.desktop-build/dsh", "to": "runtime/dsh" },
-      { "from": "../../.desktop-build/licenses", "to": "licenses" }
+      {
+        "from": "../../.desktop-build/dsh",
+        "to": "runtime/dsh",
+        "filter": ["!node_modules{,/**/*}", "**/*"]
+      },
+      {
+        "from": "../../.desktop-build/dsh/node_modules",
+        "to": "runtime/dsh/node_modules",
+        "filter": ["**/*"]
+      },
+      { "from": "../../.desktop-build/licenses", "to": "licenses" },
+      { "from": "build/failure.html", "to": "ui/failure.html" }
     ]
   },
   "devDependencies": {

@@ -34,6 +34,10 @@ pnpm run build
 pnpm dsh web
 ```
 
+## Desktop application
+
+The fork also ships an Apple Silicon macOS Electron application built from the official workspace. See the [desktop application reference](apps/desktop/README.md) for packaging, Gatekeeper handling, and verification commands.
+
 ## Community and support
 
 - Feel free to submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
