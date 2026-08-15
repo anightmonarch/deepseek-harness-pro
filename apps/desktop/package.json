@@ -34,6 +34,10 @@
         { "x": 270, "y": 420, "type": "file", "path": "build/首次启动说明.html" }
       ]
     },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
     "extraResources": [
       { "from": "../../.desktop-build/node", "to": "runtime/node" },
       { "from": "../../.desktop-build/dsh", "to": "runtime/dsh" },

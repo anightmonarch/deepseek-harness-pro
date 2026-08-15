@@ -10,7 +10,7 @@ const runtime = {
 
 class FakeHarness {
   stopCalls = 0
-  private exitListener: ((error: Error) => void) | undefined
+  private exitListener: ((error: HarnessProcessError) => void) | undefined
   constructor(
     private readonly startError?: Error,
     private readonly stopError?: Error,
@@ -26,12 +26,12 @@ class FakeHarness {
     if (this.stopError !== undefined) throw this.stopError
   }
 
-  onExit(listener: (error: Error) => void): () => void {
+  onExit(listener: (error: HarnessProcessError) => void): () => void {
     this.exitListener = listener
     return () => { this.exitListener = undefined }
   }
 
-  finishWithError(error: Error): void {
+  finishWithError(error: HarnessProcessError): void {
     this.exitListener?.(error)
   }
 }

@@ -8,6 +8,7 @@ export interface DesktopLicenseOptions {
   readonly dshNodeModules: string
   readonly nodeRoot: string
   readonly outputRoot: string
+  readonly electronRoot?: string
 }
 
 /** A package entry persisted in the desktop license index. */
@@ -24,6 +25,7 @@ export interface DesktopLicenseIndex {
   readonly packages: readonly DesktopLicensePackage[]
   readonly node: { readonly files: readonly string[] }
   readonly project: { readonly files: readonly string[] }
+  readonly electron?: { readonly files: readonly string[] }
 }
 
 interface PackageManifest {
@@ -97,11 +99,21 @@ export async function collectDesktopLicenses(options: DesktopLicenseOptions): Pr
   await mkdir(nodeDirectory, { recursive: true })
   await cp(join(options.nodeRoot, 'LICENSE'), join(nodeDirectory, 'LICENSE'))
 
+  const electronFiles: string[] = []
+  if (options.electronRoot !== undefined) {
+    const electronDirectory = join(outputRoot, 'electron')
+    await mkdir(electronDirectory, { recursive: true })
+    await cp(join(options.electronRoot, 'LICENSE'), join(electronDirectory, 'LICENSE'))
+    await cp(join(options.electronRoot, 'LICENSES.chromium.html'), join(electronDirectory, 'LICENSES.chromium.html'))
+    electronFiles.push('electron/LICENSE', 'electron/LICENSES.chromium.html')
+  }
+
   const index: DesktopLicenseIndex = {
     schemaVersion: 1,
     packages: records,
     node: { files: ['node/LICENSE'] },
     project: { files: ['project/LICENSE', 'project/THIRD_PARTY_NOTICES.md'] },
+    ...(electronFiles.length > 0 ? { electron: { files: electronFiles } } : {}),
   }
   await writeFile(join(outputRoot, 'licenses.json'), `${JSON.stringify(index, null, 2)}\n`)
   return index
@@ -111,6 +123,16 @@ async function discoverInstalledPackages(nodeModules: string): Promise<Array<Ins
   const result: Array<InstalledPackage & { manifestName: string }> = []
   await visitNodeModules(nodeModules, result)
   return result
+}
+
+/** Return the unique package identities present in one deployed node_modules tree. */
+export async function discoverDesktopPackageKeys(nodeModules: string): Promise<string[]> {
+  const packages = await discoverInstalledPackages(resolve(nodeModules))
+  return [...new Set(packages.map((packageInfo) => {
+    const name = requiredString(packageInfo.manifest.name, 'name', packageInfo.directory)
+    const version = requiredString(packageInfo.manifest.version, 'version', packageInfo.directory)
+    return `${name}@${version}`
+  }))].sort()
 }
 
 async function visitNodeModules(
@@ -278,5 +300,6 @@ if (process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).hre
     dshNodeModules: join(repoRoot, '.desktop-build', 'dsh', 'node_modules'),
     nodeRoot: join(repoRoot, '.desktop-build', 'node'),
     outputRoot: join(repoRoot, '.desktop-build', 'licenses'),
+    electronRoot: join(repoRoot, 'apps', 'desktop', 'node_modules', 'electron', 'dist'),
   })
 }
