@@ -109,15 +109,14 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
       }
 
       try {
-        const args = [
-          options.runtime.dshBin,
-          'web',
+        const args = [options.runtime.dshBin, 'web']
+        if (options.patchFile !== undefined) args.push('--patch', options.patchFile)
+        args.push(
           '--host',
           '127.0.0.1',
           '--port',
           '0',
-        ]
-        if (options.patchFile !== undefined) args.push('--patch', options.patchFile)
+        )
         const spawned = spawnProcess(options.runtime.node, args, {
           cwd: options.cwd,
           detached: true,

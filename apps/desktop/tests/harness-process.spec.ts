@@ -91,8 +91,10 @@ describe('桌面 Harness 进程生命周期', () => {
       signalProcessGroup: (pid, signal) => signals.push({ pid, signal }),
     })
     const ready = process.start()
-    expect(calls[0]?.args).toContain('--patch')
-    expect(calls[0]?.args).toContain('/private/dsh/shared-data.cordis.patch.yml')
+    expect(calls[0]?.args).toEqual([
+      '/dsh', 'web', '--patch', '/private/dsh/shared-data.cordis.patch.yml',
+      '--host', '127.0.0.1', '--port', '0',
+    ])
     expect(calls[0]?.env).toMatchObject({
       DSH_HOME: '/private/dsh', DSH_SHARED_HOME: '/shared',
       DSH_SHARED_SETTINGS_FILE: '/shared/settings.json',
