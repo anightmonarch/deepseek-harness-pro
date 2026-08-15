@@ -2,6 +2,8 @@
 export interface WorkspaceManifest {
   /** Package name, when the manifest is a workspace package. */
   readonly name?: string
+  /** Package version used by generated deploy-root metadata. */
+  readonly version?: string
   /** Runtime dependencies declared by the package. */
   readonly dependencies?: Readonly<Record<string, string>>
   /** Runtime dependencies that may be absent on a platform. */

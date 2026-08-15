@@ -7,6 +7,7 @@ import {
   assertGeneratedOutputPath,
   assertNoSymlinks,
   materializeRuntimeLinks,
+  restoreLegacyHoists,
 } from './runtime-deploy.ts'
 
 const fixtures: string[] = []
@@ -52,5 +53,20 @@ describe('runtime deploy staging', () => {
     expect(() => assertGeneratedOutputPath(repoRoot, repoRoot, allowed)).toThrow('refusing to clear')
     expect(() => assertGeneratedOutputPath(repoRoot, join(repoRoot, 'notes'), allowed)).toThrow('not an allowed output')
     expect(() => assertGeneratedOutputPath(repoRoot, join(repoRoot, '.desktop-build', 'dsh'), allowed)).not.toThrow()
+  })
+
+  it('从指定的 workspace node_modules 恢复 legacy deploy 遗漏的直接依赖', async () => {
+    const root = await fixture()
+    const staging = join(root, 'staging')
+    const source = join(root, 'workspace-node-modules')
+    await mkdir(join(staging, 'node_modules'), { recursive: true })
+    await mkdir(join(source, '@scope', 'missing'), { recursive: true })
+    await writeFile(join(staging, 'package.json'), JSON.stringify({ dependencies: { '@scope/missing': 'workspace:^' } }))
+    await writeFile(join(source, '@scope', 'missing', 'index.js'), 'export const restored = true\n')
+
+    await restoreLegacyHoists(staging, source)
+
+    expect(await readFile(join(staging, 'node_modules', '@scope', 'missing', 'index.js'), 'utf8'))
+      .toBe('export const restored = true\n')
   })
 })

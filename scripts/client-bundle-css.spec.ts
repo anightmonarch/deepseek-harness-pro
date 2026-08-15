@@ -49,4 +49,25 @@ describe('client bundle CSS Modules', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('does not expose the physical stylesheet path in the virtual module id', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-client-css-id-'))
+    try {
+      const stylesheet = join(root, 'Fixture.module.css')
+      const importer = join(root, 'index.ts')
+      await writeFile(stylesheet, '.root { color: red; }\n')
+      const plugin = cssPlugin()
+      const virtualId = plugin.resolveId?.('./Fixture.module.css', importer)
+
+      if (typeof virtualId !== 'string') throw new Error('CSS Modules import was not resolved')
+      expect(virtualId).not.toContain(root)
+      expect(virtualId).toMatch(/^\0dsh-css:external\/[0-9a-f]{16}\/Fixture\.module\.css\.mjs$/)
+
+      const watched: string[] = []
+      await plugin.load?.call({ addWatchFile: id => watched.push(id) }, virtualId)
+      expect(watched).toEqual([stylesheet])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })

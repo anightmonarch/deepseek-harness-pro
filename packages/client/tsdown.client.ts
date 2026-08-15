@@ -8,6 +8,7 @@
  * tag at factory execution (the loader removes plugin-owned tags on unload).
  * The virtual loader registers each real stylesheet as a watch dependency.
  */
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, dirname, relative, resolve as resolvePath, sep } from 'node:path'
@@ -168,6 +169,7 @@ function clientLibraryConfig(
 }
 
 function clientConfig(id: string, entry: string): UserConfig {
+  const cssFiles = new Map<string, string>()
   return {
     name: `${id}/client`,
     entry: { client: entry },
@@ -228,11 +230,14 @@ function clientConfig(id: string, entry: string): UserConfig {
       resolveId(source: string, importer: string | undefined) {
         if (!source.endsWith('.module.css')) return null
         const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
-        return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+        const virtualId = CSS_VIRTUAL_PREFIX + cssVirtualPath(abs) + CSS_VIRTUAL_SUFFIX
+        cssFiles.set(virtualId, abs)
+        return virtualId
       },
       async load(virtualId: string) {
         if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
-        const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+        const fileId = cssFiles.get(virtualId)
+        if (fileId === undefined) return null
         // The virtual id otherwise hides the physical stylesheet from Rolldown's watch graph.
         this.addWatchFile(fileId)
         const source = await readFile(fileId)
@@ -271,6 +276,16 @@ function clientConfig(id: string, entry: string): UserConfig {
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
   }
+}
+
+/** Return a stable virtual CSS identifier without exposing the physical path. */
+function cssVirtualPath(fileId: string): string {
+  const repositoryPath = relative(REPOSITORY_ROOT, fileId).split(sep).join('/')
+  if (repositoryPath !== '' && repositoryPath !== '..' && !repositoryPath.startsWith('../')) {
+    return repositoryPath
+  }
+  const digest = createHash('sha256').update(fileId).digest('hex').slice(0, 16)
+  return `external/${digest}/${basename(fileId)}`
 }
 
 /** Resolve an emitted JS asset import against its source-tree counterpart. */

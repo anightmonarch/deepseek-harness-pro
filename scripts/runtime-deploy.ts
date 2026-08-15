@@ -122,7 +122,13 @@ export async function assertNoSymlinks(directory: string): Promise<void> {
   if (link !== undefined) throw new Error(`runtime-deploy: symbolic link remains at ${link}`)
 }
 
-async function restoreLegacyHoists(staging: string, sourceNodeModules: string): Promise<void> {
+/**
+ * Restore direct workspace dependencies omitted by legacy pnpm deploy.
+ * @param staging - deployed runtime root.
+ * @param sourceNodeModules - installed workspace node_modules used as the copy source.
+ * @returns a promise that resolves after all declared direct dependencies exist.
+ */
+export async function restoreLegacyHoists(staging: string, sourceNodeModules: string): Promise<void> {
   const manifestPath = join(staging, 'package.json')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
     dependencies?: Record<string, string>
