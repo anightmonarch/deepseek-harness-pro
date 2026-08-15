@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { copyFile } from 'node:fs/promises'
 
 import { deployWorkspaceRuntime, materializeRuntimeLinks } from './runtime-deploy.ts'
 import { pruneNonArm64Prebuilds, verifyDesktopRuntime } from './verify-desktop-runtime.ts'
@@ -40,6 +41,7 @@ async function main(): Promise<void> {
     await pruneNonArm64Prebuilds(dshRoot)
     await materializeRuntimeLinks(nodeRoot)
     await verifyDesktopRuntime(dshRoot, root)
+    await copyFile(resolve(root, 'apps/desktop-runtime/shared-data.cordis.patch.yml'), join(dshRoot, 'shared-data.cordis.patch.yml'))
     await verifyDesktopRuntime(nodeRoot, root)
     const nodePath = join(nodeRoot, 'bin', 'node')
     const dshBin = join(dshRoot, 'node_modules', config.entryPackage, config.entryRelativePath)

@@ -1,0 +1,18 @@
+- id: settings
+  config:
+    path: !!js process.env.DSH_SHARED_SETTINGS_FILE
+    watch: true
+- id: credentials
+  config:
+    path: !!js process.env.DSH_SHARED_CREDENTIALS_FILE
+    watch: true
+- id: session-persistence-jsonl
+  config:
+    root: !!js process.env.DSH_SHARED_SESSIONS_DIR
+    writeLease:
+      owner: desktop
+      heartbeatMs: 2000
+      staleAfterMs: 15000
+- id: attachment-local
+  config:
+    dshHome: !!js process.env.DSH_SHARED_HOME

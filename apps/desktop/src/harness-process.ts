@@ -26,6 +26,11 @@ export interface HarnessProcessOptions {
   readonly runtime: DesktopRuntimePaths
   readonly cwd: string
   readonly dshHome: string
+  readonly patchFile?: string
+  readonly sharedHome?: string
+  readonly settingsFile?: string
+  readonly credentialsFile?: string
+  readonly sessionsDir?: string
   readonly env?: NodeJS.ProcessEnv
   readonly readinessTimeoutMs?: number
   readonly shutdownTimeoutMs?: number
@@ -79,6 +84,10 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
         DSH_HOME: options.dshHome,
         DSH_TELEMETRY_DISABLED: '1',
       }
+      if (options.sharedHome !== undefined) environment.DSH_SHARED_HOME = options.sharedHome
+      if (options.settingsFile !== undefined) environment.DSH_SHARED_SETTINGS_FILE = options.settingsFile
+      if (options.credentialsFile !== undefined) environment.DSH_SHARED_CREDENTIALS_FILE = options.credentialsFile
+      if (options.sessionsDir !== undefined) environment.DSH_SHARED_SESSIONS_DIR = options.sessionsDir
       delete environment.ELECTRON_RUN_AS_NODE
 
       let pending = ''
@@ -100,14 +109,16 @@ export function createHarnessProcess(options: HarnessProcessOptions): HarnessPro
       }
 
       try {
-        const spawned = spawnProcess(options.runtime.node, [
+        const args = [
           options.runtime.dshBin,
           'web',
           '--host',
           '127.0.0.1',
           '--port',
           '0',
-        ], {
+        ]
+        if (options.patchFile !== undefined) args.push('--patch', options.patchFile)
+        const spawned = spawnProcess(options.runtime.node, args, {
           cwd: options.cwd,
           detached: true,
           stdio: ['ignore', 'pipe', 'pipe'],

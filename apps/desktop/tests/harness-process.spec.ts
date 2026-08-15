@@ -33,6 +33,7 @@ function harness(
     runtime: {
       node: '/App/Contents/Resources/runtime/node/bin/node',
       dshBin: '/App/Contents/Resources/runtime/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js',
+      patchFile: '/App/Contents/Resources/runtime/dsh/shared-data.cordis.patch.yml',
     },
     cwd: '/tmp/dsh-home',
     dshHome: '/tmp/dsh-home/dsh',
@@ -76,6 +77,30 @@ describe('桌面 Harness 进程生命周期', () => {
     expect(signals).toEqual([{ pid: 4242, signal: 'SIGTERM' }])
     child.finish()
     await firstStop
+  })
+
+  it('通过 patch 和共享路径启动，而不把共享目录替换为 DSH_HOME', async () => {
+    const { child, signals } = fixture()
+    const calls: Array<{ command: string; args: readonly string[]; env: NodeJS.ProcessEnv }> = []
+    const process = createHarnessProcess({
+      runtime: { node: '/node', dshBin: '/dsh', patchFile: '/runtime/shared-data.cordis.patch.yml' }, cwd: '/private', dshHome: '/private/dsh',
+      patchFile: '/private/dsh/shared-data.cordis.patch.yml',
+      sharedHome: '/shared', settingsFile: '/shared/settings.json',
+      credentialsFile: '/shared/credentials.json', sessionsDir: '/shared/sessions',
+      spawn: (command, args, spawnOptions) => { calls.push({ command, args, env: spawnOptions.env ?? {} }); return child },
+      signalProcessGroup: (pid, signal) => signals.push({ pid, signal }),
+    })
+    const ready = process.start()
+    expect(calls[0]?.args).toContain('--patch')
+    expect(calls[0]?.args).toContain('/private/dsh/shared-data.cordis.patch.yml')
+    expect(calls[0]?.env).toMatchObject({
+      DSH_HOME: '/private/dsh', DSH_SHARED_HOME: '/shared',
+      DSH_SHARED_SETTINGS_FILE: '/shared/settings.json',
+      DSH_SHARED_CREDENTIALS_FILE: '/shared/credentials.json',
+      DSH_SHARED_SESSIONS_DIR: '/shared/sessions',
+    })
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:43100\n'))
+    await ready
   })
 
   it('拒绝非法 readiness 并报告稳定错误码', async () => {

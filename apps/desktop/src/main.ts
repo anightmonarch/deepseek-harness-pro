@@ -8,7 +8,7 @@ import { app, BrowserWindow, clipboard, session, shell } from 'electron'
 import { createDesktopLog } from './desktop-log.ts'
 import { createDesktopController } from './controller.ts'
 import { createHarnessProcess } from './harness-process.ts'
-import { resolveDesktopHome, resolveDevelopmentRuntimePaths, resolveRuntimePaths } from './paths.ts'
+import { resolveDesktopDataPaths, resolveDevelopmentRuntimePaths, resolveRuntimePaths } from './paths.ts'
 import { classifyNavigation, secureWebPreferences } from './window-policy.ts'
 import type { DesktopFailure } from './failure.ts'
 
@@ -20,9 +20,10 @@ let quitting = false
 async function main(): Promise<void> {
   await app.whenReady()
   const userData = app.getPath('userData')
-  const dshHome = resolveDesktopHome(userData)
-  await mkdir(dshHome, { recursive: true, mode: 0o700 })
-  const log = createDesktopLog({ directory: join(dshHome, 'logs') })
+  const data = resolveDesktopDataPaths(app.getPath('home'), userData, process.env.DSH_DESKTOP_SHARED_HOME)
+  await mkdir(data.privateHome, { recursive: true, mode: 0o700 })
+  await mkdir(data.sharedHome, { recursive: true, mode: 0o700 })
+  const log = createDesktopLog({ directory: join(data.privateHome, 'logs') })
   const runtime = app.isPackaged
     ? resolveRuntimePaths(process.resourcesPath)
     : resolveDevelopmentRuntimePaths(resolve(moduleDirectory, '../../..', '.desktop-build'))
@@ -31,12 +32,17 @@ async function main(): Promise<void> {
     runtime,
     onFailure: (failure) => {
       void recordFailure(log, failure)
-      if (failure.code === 'DSH_EXITED') void showFailure(failure, dshHome)
+      if (failure.code === 'DSH_EXITED') void showFailure(failure, data.privateHome)
     },
     createHarness: () => createHarnessProcess({
       runtime,
-      cwd: dshHome,
-      dshHome,
+      cwd: data.privateHome,
+      dshHome: data.privateHome,
+      patchFile: runtime.patchFile,
+      sharedHome: data.sharedHome,
+      settingsFile: data.settingsFile,
+      credentialsFile: data.credentialsFile,
+      sessionsDir: data.sessionsDir,
       env: { HOME: userData },
     }),
     createWindow: () => createWebWindow(),
@@ -48,7 +54,7 @@ async function main(): Promise<void> {
     await controller.start()
   } catch (error) {
     const failure = controller.failure
-    if (failure !== undefined) await showFailure(failure, dshHome)
+    if (failure !== undefined) await showFailure(failure, data.privateHome)
     else throw error
   }
 }

@@ -54,6 +54,7 @@
         "filter": ["**/*"]
       },
       { "from": "../../.desktop-build/licenses", "to": "licenses" },
+      { "from": "../../.desktop-build/dsh/shared-data.cordis.patch.yml", "to": "runtime/dsh/shared-data.cordis.patch.yml" },
       { "from": "build/failure.html", "to": "ui/failure.html" }
     ]
   },

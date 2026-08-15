@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-08-15-desktop-shared-data-overlay.md
+2026-08-15-desktop-shared-data-overlay.md: 4f2ea5c77f1cee09efa335651cef43d6a07f34cb
+2026-08-15-desktop-shared-data-overlay.zh.md: 416a07cb121bb2bf52610e46b11da66f2e778f95

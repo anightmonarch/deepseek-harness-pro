@@ -6,6 +6,7 @@ import { createDesktopController, type DesktopWindow } from '../src/controller.t
 const runtime = {
   node: '/runtime/node/bin/node',
   dshBin: '/runtime/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js',
+  patchFile: '/runtime/dsh/shared-data.cordis.patch.yml',
 }
 
 class FakeHarness {
