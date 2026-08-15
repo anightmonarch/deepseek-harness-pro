@@ -230,7 +230,7 @@ export const queueDockEntry = {
       order: 20,
       locale: NS,
       inject: (sessionId: SessionId): QueueDockInjected => {
-        const actx = ctx.sessions.scope(sessionId)
+        const actx = (ctx.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions).scope(sessionId)
         if (actx === undefined) throw new Error(`queue dock: session "${sessionId}" resolved no scope`)
         const conversation = actx.get('conversation')
         if (conversation === undefined) throw new Error('queue dock: conversation service unavailable')

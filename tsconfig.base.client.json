@@ -4,6 +4,10 @@
   // node types (packages that need them override locally).
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    // Host and client intentionally merge Cordis Context with different
+    // deployment faces; source files remain strict, while declaration merging
+    // across the two deployment programs is not a runtime type error.
+    "skipLibCheck": true,
     "jsx": "react-jsx",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": []

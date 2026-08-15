@@ -57,7 +57,7 @@ export function apply(ctx: ClientContext): void {
   ctx.plugin(CommandUiRuntime)
   ctx.inject(['slots', 'commandUi', 'sessions'], (scope: ClientContext) => {
     const command = scope.commandUi
-    const sessions = scope.sessions
+    const sessions = scope.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
     scope.slots.inject('conversation.input.overlay', () => scope.slots.register({
       name: 'conversation.input.overlay',
       id: 'command-popup',

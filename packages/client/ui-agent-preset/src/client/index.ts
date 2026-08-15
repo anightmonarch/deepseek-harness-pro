@@ -100,9 +100,10 @@ export function apply(ctx: ClientContext): void {
   // The new-session chip and the header label: one controller, because the
   // staged choice belongs to the flow rather than to any one session.
   ctx.inject(['slots', 'conversation', 'sessions', 'workspaces'], (scope: ClientContext) => {
+    const clientSessions = scope.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
     const api = (scope.get('connection') as ConnectionHandle).api
     const seat = new AgentPresetSeatController(api, (): SeatSessionSummary | undefined => {
-      const state = scope.sessions.list.getSnapshot()
+      const state = clientSessions.list.getSnapshot()
       const summary = state.current === undefined ? undefined : state.byId[state.current]
       return summary === undefined
         ? undefined
@@ -112,7 +113,7 @@ export function apply(ctx: ClientContext): void {
           ...summary.agentPreset === undefined ? {} : { agentPreset: summary.agentPreset },
         }
     }, (sessionId, agentPreset) => {
-      scope.sessions.noteAgentPreset(sessionId as never, agentPreset)
+      clientSessions.noteAgentPreset(sessionId as never, agentPreset)
     })
 
     const seatInjected = (): AgentPresetSeatInjected => ({
@@ -131,7 +132,7 @@ export function apply(ctx: ClientContext): void {
       // Connecting a workspace either creates a blank session or reuses one,
       // and either way the chip's pick predates it — so the stage is applied
       // when the session arrives, not when it was made.
-      const stop = scope.sessions.list.subscribe(() => { void seat.apply() })
+      const stop = clientSessions.list.subscribe(() => { void seat.apply() })
       // The chip opens on the deployment default, so a default changed from
       // the settings surface moves it too — otherwise the screen that starts
       // the next session keeps offering the previous default until a reload,
@@ -144,7 +145,7 @@ export function apply(ctx: ClientContext): void {
       // Every tab folds the committed preset into the shared session row; the
       // initiating tab may already have applied the RPC echo, which is idempotent.
       const presetSelected = scope.remote.$on('agent-preset/selected', (sessionId, agentPreset) => {
-        scope.sessions.noteAgentPreset(sessionId, agentPreset)
+        clientSessions.noteAgentPreset(sessionId, agentPreset)
       })
       // Authoring writes a FILE, not a setting, so nothing on the wire
       // announces it — without this the screen that starts the next session

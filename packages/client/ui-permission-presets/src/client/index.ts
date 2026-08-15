@@ -81,8 +81,8 @@ function optionsOf(value: PermissionSelect, t: (key: string) => string): SelectO
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  const sessions = ctx.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
   const command = ctx.get('commandUi') as CommandUiContract
-  const sessions = ctx.sessions
   // This optional bundle and ui-conversation can load independently, so each
   // owns the same safety copy under its own locale namespace.
   /* jscpd:ignore-start */

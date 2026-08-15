@@ -45,6 +45,7 @@ export const inject = ['slots', 'sessions', 'remote', 'remote.goals', 'locale', 
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  const sessions = ctx.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
   ctx.conversationEvents.register(goalCommandInputDefinition)
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-goal: dictionaries')
 
@@ -54,7 +55,6 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
   }, GoalCommandInputView))
 
-  const sessions = ctx.sessions
 
   /** The session's current projected CAS ref, read at verb call time (no staleness fence: the RPC's CAS is the guard). */
   const refOf = (sessionId: SessionId): GoalRef | undefined => {

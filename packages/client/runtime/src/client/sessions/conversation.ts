@@ -433,7 +433,8 @@ export const EMPTY_CHAT_SNAPSHOT: ChatSnapshot = {
 export interface ConversationSnapshot {
   sessionId: SessionId
   /** Current tail-page write availability; occupied sessions remain readable but not writable. */
-  writeAccess: SessionWriteAccess
+  /** Session writer occupancy; absent in legacy client test doubles. */
+  writeAccess?: SessionWriteAccess
   /** Registered target snapshots assembled from Session events. */
   views: ConversationViewSnapshotStore
   /** Final Chat target assembled from independently registered business Definitions. */

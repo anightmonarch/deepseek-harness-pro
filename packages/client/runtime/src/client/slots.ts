@@ -21,6 +21,7 @@ import type {
   LiveSlotNode, LocaleFace, OwnerOf, SlotEntryDef, SlotMap, SlotRenderer, SlotRendererHost,
   SlotScope, SlotSpec, StoreDecl, StoreFactory, StoredEntry, StoreInstanceLike,
 } from '@deepseek-ai/dsh-client-ui-slots'
+import { sessionsOf } from './contract/sessions.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
@@ -389,6 +390,7 @@ export class SlotRegistry extends Service {
     if (sessions === undefined) {
       throw new Error("renderSlot('root') before the sessions service mounted — boot order puts runtime apply first")
     }
+    const clientSessions = sessionsOf(this.ctx)
     const workspaces = this.ctx.get('workspaces')
     if (workspaces === undefined) {
       throw new Error("renderSlot('root') before the workspaces service mounted — boot order puts runtime apply first")
@@ -410,8 +412,8 @@ export class SlotRegistry extends Service {
       storeOf: (entry, scopeKey) =>
         entry.store === undefined ? undefined : this.resolveStore(entry.store as unknown as EngineStoreHandle, scopeKey),
       sessions: {
-        list: sessions.list,
-        provideInfo: sessions.currentProvideInfo,
+        list: clientSessions.list,
+        provideInfo: clientSessions.currentProvideInfo,
       },
       workspaces: { list: workspaces.list },
       get locale() { return service._locale },

@@ -122,7 +122,7 @@ export function apply(ctx: ClientContext): void {
   ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
     const command = scope.get('commandUi') as CommandUiContract
     const models = scope.modelDirectories
-    const sessions = scope.sessions
+    const sessions = scope.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
     scope.effect(() => command.register({
       name: 'model',
       description: t('command.description'),
@@ -153,7 +153,7 @@ export function apply(ctx: ClientContext): void {
   // Entry 2: the composer's named model seat over the SAME directory.
   ctx.inject(['slots', 'modelDirectories'], (scope: ClientContext) => {
     const models = scope.modelDirectories
-    const sessions = scope.sessions
+    const sessions = scope.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions
     scope.slots.inject('conversation.input.model', () => scope.slots.register({
       name: 'conversation.input.model',
       locale: NS,

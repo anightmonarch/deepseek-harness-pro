@@ -130,3 +130,8 @@ export interface ISessions {
    */
   binding(id: SessionId): SessionBinding | undefined
 }
+
+/** Resolve the client sessions face without merging it into the host SessionStore type. */
+export function sessionsOf(ctx: Context): ISessions {
+  return ctx.get('sessions') as unknown as ISessions
+}

@@ -148,7 +148,7 @@ export function ConversationRoot({
         onRequestWorkspace: () => { setPickerOpen(true) },
       }
       : readOnly
-        ? { disabled: true, placeholder: readOnlyPlaceholder }
+        ? { disabled: true, ...(readOnlyPlaceholder === undefined ? {} : { placeholder: readOnlyPlaceholder }) }
         : blocked
         // `blocked`, not `disabled`: the bar refuses input either way, but a
         // block keeps the model seat live because choosing a model is how the

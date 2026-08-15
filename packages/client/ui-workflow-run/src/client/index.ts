@@ -26,7 +26,7 @@ export function apply(ctx: ClientContext): void {
     key: 'workflow-run',
     locale: NS,
     inject: (): WorkflowRunInjected => ({
-      openSession: (id: SessionId) => { ctx.sessions.open(id) },
+      openSession: (id: SessionId) => { (ctx.get('sessions') as unknown as import('@deepseek-ai/dsh-client-runtime/client').ISessions).open(id) },
     }),
   }, WorkflowRunPanel))
 }
