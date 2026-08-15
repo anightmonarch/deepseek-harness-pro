@@ -59,12 +59,16 @@ describe('打包桌面 App 用户旅程', () => {
       throw new Error(`packaged App did not load WebUI: ${page.url()}\n${body}`, { cause: error })
     }
     const welcomeContinue = page.getByRole('button', { name: '继续', exact: true })
-    if (await welcomeContinue.count() > 0) await welcomeContinue.click()
+    if (await welcomeContinue.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false)) {
+      await welcomeContinue.click({ force: true })
+      await welcomeContinue.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined)
+    }
     const keyInput = page.getByRole('textbox', { name: 'API 密钥', exact: true })
     await keyInput.waitFor({ timeout: 10_000 }).catch(() => undefined)
     if (await keyInput.count() > 0 && await keyInput.isVisible()) {
       await keyInput.fill(apiKey)
       await page.getByRole('button', { name: '保存并继续', exact: true }).click()
+      await keyInput.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined)
     }
     const origin = new URL(page.url()).origin
     const consoleTexts: string[] = []
@@ -74,8 +78,8 @@ describe('打包桌面 App 用户旅程', () => {
 
     const workspace = join(home, 'workspace')
     await mkdir(workspace, { recursive: true })
-    await page.getByRole('button', { name: '选择工作区' }).first().click()
-    const dialog = page.getByRole('dialog').last()
+    await page.getByRole('textbox', { name: '选择工作区' }).click()
+    const dialog = page.getByRole('dialog', { name: '选择工作区目录' })
     try {
       await dialog.getByRole('heading', { name: '选择工作区目录' }).waitFor({ timeout: 10_000 })
     } catch (error) {
@@ -93,7 +97,7 @@ describe('打包桌面 App 用户旅程', () => {
     await input.waitFor({ timeout: 30_000 })
     await input.fill('请用中文回复，并以 DESKTOP_E2E_DONE 结尾。')
     await input.press('Enter')
-    await page.getByRole('paragraph').filter({ hasText: marker }).first().waitFor({ timeout: 60_000 })
+    await page.getByText(marker, { exact: false }).first().waitFor({ timeout: 60_000 })
 
     await expect(page.content()).resolves.not.toContain(apiKey)
     expect(consoleTexts.join('\n')).not.toContain(apiKey)
@@ -114,11 +118,15 @@ describe('打包桌面 App 用户旅程', () => {
     app = await launchApp()
     const restored = await app.firstWindow()
     await restored.waitForSelector('[class*="frame"]', { timeout: 60_000 })
+    const fullAccessDialog = restored.getByRole('dialog').filter({ hasText: '确认启用 Full access？' })
+    if (await fullAccessDialog.count() > 0) {
+      await fullAccessDialog.getByRole('button', { name: '取消' }).click()
+    }
     const savedSession = restored.locator('[role="treeitem"]').filter({ hasText: '请用中文回复，并以 DESKTOP_E2E_' }).first()
     await savedSession.waitFor({ timeout: 10_000 })
     await savedSession.click()
     try {
-      await restored.getByRole('paragraph').filter({ hasText: marker }).first().waitFor({ timeout: 10_000 })
+      await restored.getByText(marker, { exact: false }).first().waitFor({ timeout: 10_000 })
     } catch (error) {
       const body = await restored.locator('body').innerText().catch(() => '')
       throw new Error(`packaged App did not restore the conversation\n${body}`, { cause: error })
@@ -131,6 +139,7 @@ describe('打包桌面 App 用户旅程', () => {
       args: [`--user-data-dir=${join(home, 'electron-user-data')}`],
       env: {
         HOME: home,
+        DSH_DESKTOP_SHARED_HOME: join(home, 'shared-dsh'),
         PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
         DEEPSEEK_BASE_URL: baseUrl,
         DSH_TELEMETRY_DISABLED: '1',
@@ -142,7 +151,7 @@ describe('打包桌面 App 用户旅程', () => {
 })
 
 async function findDshHome(home: string): Promise<string> {
-  const dshHome = join(home, 'electron-user-data', 'dsh')
+  const dshHome = join(home, 'shared-dsh')
   const files = await readdir(dshHome, { recursive: true }).catch(() => [])
   if (files.length === 0) throw new Error(`packaged App did not create its user data directory: ${dshHome}`)
   return dshHome

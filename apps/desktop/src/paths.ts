@@ -49,8 +49,8 @@ export function resolveDesktopDataPaths(osHome: string, userDataPath: string, sh
   return {
     privateHome,
     sharedHome: normalizedSharedHome,
-    settingsFile: join(normalizedSharedHome, 'settings.json'),
-    credentialsFile: join(normalizedSharedHome, 'credentials.json'),
+    settingsFile: join(normalizedSharedHome, 'settings.yaml'),
+    credentialsFile: join(normalizedSharedHome, '.credentials.yaml'),
     sessionsDir: join(normalizedSharedHome, 'sessions'),
     patchFile: join(privateHome, 'shared-data.cordis.patch.yml'),
   }

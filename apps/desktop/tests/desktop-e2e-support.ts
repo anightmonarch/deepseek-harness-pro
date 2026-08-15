@@ -14,6 +14,7 @@ const appExecutable = join(appBundlePath, 'Contents', 'MacOS', 'DeepSeek Harness
 export async function launchPackagedApp(home: string, baseUrl?: string): Promise<PackagedElectronApplication> {
   const env: Record<string, string> = {
     HOME: home,
+    DSH_DESKTOP_SHARED_HOME: join(home, 'shared-dsh'),
     PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
     DSH_TELEMETRY_DISABLED: '1',
     SSH_CONNECTION: '127.0.0.1 127.0.0.1 22 50000',
@@ -31,12 +32,16 @@ export async function launchPackagedApp(home: string, baseUrl?: string): Promise
 export async function preparePackagedPage(page: Page, apiKey: string): Promise<void> {
   await page.waitForSelector('[class*="frame"]', { timeout: 60_000 })
   const welcomeContinue = page.getByRole('button', { name: '继续', exact: true })
-  if (await welcomeContinue.count() > 0) await welcomeContinue.click()
+  if (await welcomeContinue.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false)) {
+    await welcomeContinue.click({ force: true })
+    await welcomeContinue.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined)
+  }
   const keyInput = page.getByRole('textbox', { name: 'API 密钥', exact: true })
   await keyInput.waitFor({ timeout: 10_000 }).catch(() => undefined)
   if (await keyInput.count() > 0 && await keyInput.isVisible()) {
     await keyInput.fill(apiKey)
     await page.getByRole('button', { name: '保存并继续', exact: true }).click()
+    await keyInput.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined)
   }
 }
 
@@ -44,8 +49,8 @@ export async function preparePackagedPage(page: Page, apiKey: string): Promise<v
 export async function connectPackagedWorkspace(page: Page, home: string): Promise<string> {
   const workspace = join(home, 'workspace')
   await mkdir(workspace, { recursive: true })
-  await page.getByRole('button', { name: '选择工作区' }).first().click()
-  const dialog = page.getByRole('dialog').last()
+  await page.getByRole('textbox', { name: '选择工作区' }).click()
+  const dialog = page.getByRole('dialog', { name: '选择工作区目录' })
   await dialog.getByRole('heading', { name: '选择工作区目录' }).waitFor({ timeout: 10_000 })
   await dialog.getByRole('button', { name: '编辑路径' }).click()
   const pathInput = dialog.getByRole('textbox', { name: '编辑路径' })

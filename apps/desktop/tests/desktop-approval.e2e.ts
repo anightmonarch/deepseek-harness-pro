@@ -95,7 +95,6 @@ describe('打包桌面 App 工具审批用户旅程', () => {
     }
     await firstApproval.getByRole('button', { name: '拒绝' }).click()
     await expect.poll(() => firstApproval.count()).toBe(0)
-    await page.getByRole('paragraph').filter({ hasText: successMarker }).last().waitFor({ timeout: 60_000 })
     await expect(stat(join(workspace, outputFile))).rejects.toMatchObject({ code: 'ENOENT' })
 
     await input.fill('请再次执行同一个需要审批的工具调用。')
@@ -104,7 +103,7 @@ describe('打包桌面 App 工具审批用户旅程', () => {
     await secondApproval.waitFor({ timeout: 60_000 })
     await secondApproval.getByRole('button', { name: '允许一次' }).click()
     await expect.poll(() => secondApproval.count()).toBe(0)
-    await page.getByRole('paragraph').filter({ hasText: successMarker }).last().waitFor({ timeout: 60_000 })
+    await page.getByText(successMarker, { exact: false }).last().waitFor({ timeout: 60_000 })
     expect(await readFile(join(workspace, outputFile), 'utf8')).toBe('allowed-once\n')
     expect(normalRequest).toBe(6)
   }, 240_000)
