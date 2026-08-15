@@ -19,6 +19,7 @@ import {
   SessionPersistence, SessionPersistenceRevision, PersistenceCoordinator, SessionFormatUnsupportedError,
   type PersistenceBackend, type SessionLocation, type SessionPersistenceSnapshot,
   type SessionInspection, type SessionPersistenceRevision as PersistenceRevision, type SessionRawArtifact,
+  type SessionWriteAccess, type SessionWriteLease,
   type StoredPrefix,
 } from '@deepseek-ai/dsh-session-persistence'
 import type { SessionEvent, SessionId, SessionHeader, SessionPreparation } from '@deepseek-ai/dsh-session'
@@ -31,8 +32,13 @@ import {
   compressZstdFrame, createZstdFrameDecoder, decompressZstdFrame, decompressZstdPrefix, scanZstdFrames,
 } from './zstd.ts'
 import { ensureDurableDirectoryWin32, publishNewFileWin32 } from './win32.ts'
+import {
+  acquireJsonlWriteLease, inspectJsonlWriteAccess,
+  type JsonlWriteLeaseConfig, type JsonlWriteLeaseSpec,
+} from './write-lease.ts'
 
 export type { JsonlCompression } from './format.ts'
+export type { JsonlWriteLeaseConfig } from './write-lease.ts'
 
 const DEFAULT_PACK_CHUNKS = true
 const DEFAULT_COMPRESSION: JsonlCompression = 'zstd'
@@ -80,6 +86,8 @@ export interface Config {
   preparedSessionCacheSize?: number
   /** Fixed live-event coalescing window; not a backend completion deadline. */
   writeBatchMaxDelayMs?: number
+  /** Optional cross-process lease that serializes writers for each session. */
+  writeLease?: JsonlWriteLeaseConfig | undefined
 }
 
 /** Opaque coordinator token for replacing bytes recovered from a torn frame. */
@@ -130,6 +138,14 @@ export class JsonlSessionPersistence extends SessionPersistence implements Persi
     preparedSessionCacheSize: z.number().step(1).min(1).default(DEFAULT_PREPARED_SESSION_CACHE_SIZE),
     writeBatchMaxDelayMs: z.number().step(1).min(1).max(MAX_WRITE_BATCH_DELAY_MS)
       .default(DEFAULT_WRITE_BATCH_MAX_DELAY_MS),
+    writeLease: z.union([
+      z.const(undefined),
+      z.object({
+        owner: z.union([z.const('web'), z.const('desktop')]).required(),
+        heartbeatMs: z.number().step(1).min(1).required(),
+        staleAfterMs: z.number().step(1).min(1).required(),
+      }),
+    ]),
   })
 
   /**
@@ -142,6 +158,7 @@ export class JsonlSessionPersistence extends SessionPersistence implements Persi
   private root: string
   private packChunks: boolean
   private compression: JsonlCompression
+  private writeLease: JsonlWriteLeaseConfig | undefined
   private coordinator: PersistenceCoordinator<JsonlTornMarker>
   private rootEncodingCheck: Promise<void> | undefined
 
@@ -156,6 +173,11 @@ export class JsonlSessionPersistence extends SessionPersistence implements Persi
       ?? DEFAULT_WRITE_BATCH_MAX_DELAY_MS
     this.packChunks = config.packChunks ?? DEFAULT_PACK_CHUNKS
     this.compression = config.compression ?? DEFAULT_COMPRESSION
+    this.writeLease = config.writeLease
+    if (this.writeLease !== undefined
+      && this.writeLease.staleAfterMs <= this.writeLease.heartbeatMs * 2) {
+      throw new TypeError('jsonl write lease staleAfterMs must be greater than twice heartbeatMs')
+    }
     this.assertUsableRoot()
     this.coordinator = new PersistenceCoordinator<JsonlTornMarker>(this.ctx, this, {
       preparedSessionCacheSize,
@@ -199,11 +221,28 @@ export class JsonlSessionPersistence extends SessionPersistence implements Persi
     return this.coordinator.readFrom(id, fromSeq, signal)
   }
 
+  /** Observe this backend's per-session writer lease without acquiring it. */
+  override async writeAccess(id: SessionId, signal?: AbortSignal): Promise<SessionWriteAccess> {
+    signal?.throwIfAborted()
+    const config = this.writeLease
+    if (config === undefined) return super.writeAccess(id, signal)
+    const path = await this.findLog(id, signal)
+    if (path === undefined) return { state: 'available' }
+    return inspectJsonlWriteAccess(this.leaseSpec(dirname(path), id, signal))
+  }
+
   // One method serves both public `list` and the backend hook; delegating it to
   // the coordinator would call this hook recursively.
 
   /* jscpd:ignore-end */
   // --- PersistenceBackend hooks (the file-bytes storage primitives) ---
+
+  /** Acquire the per-session JSONL writer lease for the coordinator. */
+  acquireWriteLease(meta: SessionHeader, signal?: AbortSignal): Promise<SessionWriteLease | undefined> {
+    const config = this.writeLease
+    if (config === undefined) return Promise.resolve(undefined)
+    return acquireJsonlWriteLease(this.leaseSpec(sessionDir(this.root, meta.cwd, meta.id), meta.id, signal))
+  }
 
   /** Read a stored prefix by id across all project directories when cwd is unknown. */
   async loadStored(id: SessionId, signal?: AbortSignal): Promise<StoredPrefix<JsonlTornMarker> | undefined> {
@@ -792,6 +831,18 @@ export class JsonlSessionPersistence extends SessionPersistence implements Persi
     }
     signal?.throwIfAborted()
     return matches[0]
+  }
+
+  /** Build the filesystem lease inputs for one materialized or new session. */
+  private leaseSpec(directory: string, id: SessionId, signal?: AbortSignal): JsonlWriteLeaseSpec {
+    const config = this.writeLease
+    if (config === undefined) throw new Error('JSONL write lease is not configured')
+    return {
+      ...config,
+      directory: join(directory, '.writer-leases'),
+      sessionId: id,
+      ...(signal === undefined ? {} : { signal }),
+    }
   }
 
   /** Require an existing configured root to be a readable directory. */

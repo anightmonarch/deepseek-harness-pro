@@ -7,6 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
 import JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
+import { SessionWriteLeaseConflictError } from '@deepseek-ai/dsh-session-persistence'
 import {
   encodeSegment, eventLines, logPath, projectDir, projectKey, scanLog, sessionDir, SessionLogScanner, toHeaderLine,
 } from '../src/format.ts'
@@ -777,6 +778,48 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     await walk(root)
     expect(all.length).toBeGreaterThan(0)
     expect(all.every(p => p.startsWith(root))).toBe(true)
+  })
+})
+
+describe('JsonlSessionPersistence: cross-process write lease', () => {
+  it('allows read-only inspection from a second backend and releases the lease on dispose', async () => {
+    const sharedRoot = await freshRoot()
+    const first = new Context()
+    const second = new Context()
+    await first.plugin(SessionStore)
+    await second.plugin(SessionStore)
+    const firstFiber = await first.plugin(JsonlSessionPersistence, {
+      root: sharedRoot,
+      compression: 'none',
+      writeLease: { owner: 'web', heartbeatMs: 2_000, staleAfterMs: 15_000 },
+    })
+    const secondFiber = await second.plugin(JsonlSessionPersistence, {
+      root: sharedRoot,
+      compression: 'none',
+      writeLease: { owner: 'desktop', heartbeatMs: 2_000, staleAfterMs: 15_000 },
+    })
+    const id = SessionId('shared-write-lease')
+    const independentId = SessionId('independent-write-lease')
+    const session = first.sessions.create(id, { meta: { cwd: '/work' } })
+    const independent = second.sessions.create(independentId, { meta: { cwd: '/work' } })
+
+    try {
+      appendClosedTurn(session)
+      appendClosedTurn(independent)
+      await first.sessions.flush(session)
+      await second.sessions.flush(independent)
+      await expect(second.sessionPersistence.inspect(id)).resolves.toMatchObject({ meta: { id } })
+      await expect(second.sessionPersistence.prepare(id))
+        .rejects.toBeInstanceOf(SessionWriteLeaseConflictError)
+      await firstFiber.dispose()
+      const preparation = await second.sessionPersistence.prepare(id)
+      preparation[Symbol.dispose]()
+    } finally {
+      await firstFiber.dispose()
+      await secondFiber.dispose()
+      await first.fiber.dispose()
+      await second.fiber.dispose()
+    }
   })
 })
 
